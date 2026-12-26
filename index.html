@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>据え置き見守り Webアプリ (MVP v1.0)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* 夜間消灯/省電力オーバーレイ */
+    #night-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+      z-index: 90;
+    }
+    body.night-dim #night-overlay {
+      opacity: 0.78;
+    }
+
+    /* トップ状態インジケータ */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.9);
+      font-size: 12px;
+      color: var(--text-muted);
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+    .badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .dot.on { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .dot.active { background: var(--accent); }
+
+    /* メイン表情キャンバス */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      position: relative;
+    }
+
+    #face-wrap {
+      width: min(72vw, 320px);
+      height: min(72vw, 320px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #face-svg {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.3s ease;
+    }
+
+    /* 7状態アニメーション（SVG基準点を明示） */
+    .eye {
+      fill: #f8fafc;
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .mouth {
+      fill: none;
+      stroke: #f8fafc;
+      stroke-width: 6;
+      stroke-linecap: round;
+      transform-origin: 100px 132px;
+      transition: all 0.25s ease;
+    }
+    .ring {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 4;
+      opacity: 0.2;
+      transform-origin: 100px 100px;
+      transition: stroke 0.3s ease, opacity 0.3s ease;
+    }
+    .cheek {
+      fill: #fb7185;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    /* IDLE */
+    body[data-state="IDLE"] .eye { animation: blink 5s infinite; }
+    body[data-state="IDLE"] .ring { stroke: #475569; opacity: 0.15; }
+    @keyframes blink {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97% { transform: scaleY(0.1); }
+    }
+
+    /* TRIGGERED */
+    body[data-state="TRIGGERED"] .ring { stroke: var(--ok); opacity: 0.9; animation: pulse 1s infinite; }
+    body[data-state="TRIGGERED"] .cheek { opacity: 0.35; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.04); opacity: 0.5; }
+    }
+
+    /* LISTENING */
+    body[data-state="LISTENING"] .ring { stroke: var(--accent); opacity: 0.95; animation: listen 1.2s ease-in-out infinite; }
+    body[data-state="LISTENING"] .mouth { stroke-width: 5; }
+    @keyframes listen {
+      0%, 100% { transform: scale(0.98); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* THINKING */
+    body[data-state="THINKING"] .ring { stroke: #a78bfa; opacity: 0.85; stroke-dasharray: 28 18; animation: spin 3s linear infinite; }
+    body[data-state="THINKING"] .eye { transform: translateY(-4px); }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* SPEAKING */
+    body[data-state="SPEAKING"] .ring { stroke: #38bdf8; opacity: 0.9; }
+    body[data-state="SPEAKING"] .mouth { animation: talk 0.32s ease-in-out infinite alternate; }
+    @keyframes talk {
+      from { transform: scaleY(0.5); }
+      to { transform: scaleY(1.4); }
+    }
+
+    /* ALERT (見守り通知) */
+    body[data-state="ALERT"] .ring { stroke: var(--warn); opacity: 1; animation: pulse 0.9s infinite; }
+
+    /* ERROR */
+    body[data-state="ERROR"] .ring { stroke: var(--err); opacity: 1; }
+
+    #state-label {
+      margin-top: 4px;
+      font-size: 14px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* 字幕エリア */
+    #subtitle-box {
+      width: min(92vw, 560px);
+      min-height: 54px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: rgba(30, 41, 59, 0.85);
+      border-radius: 12px;
+      border: 1px solid var(--surface-2);
+      font-size: 15px;
+      line-height: 1.45;
+      text-align: center;
+      color: var(--text);
+    }
+    #subtitle-box.hidden { display: none; }
+    #subtitle-user {
+      font-size: 12px;
+      color: var(--accent);
+      margin-bottom: 4px;
+      min-height: 16px;
+    }
+
+    /* 無反応アラートバナー */
+    #alert-banner {
+      display: none;
+      width: min(92vw, 560px);
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid var(--warn);
+      border-radius: 12px;
+      color: #fde68a;
+      font-size: 14px;
+      text-align: center;
+    }
+    #alert-banner.show { display: block; }
+
+    /* 下部大きな操作ボタン */
+    footer {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 0.8fr;
+      gap: 10px;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid var(--surface);
+      z-index: 10;
+    }
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: 14px;
+      padding: 14px 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.listening { background: #0f766e; border-color: #2dd4bf; }
+    button.danger { background: #991b1b; border-color: #ef4444; }
+    button.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+
+    /* 隠しビデオ・キャンバス (QVGA差分検知用) */
+    #cam-video, #cam-canvas {
+      display: none;
+    }
+
+    /* 設定モーダル */
+    #settings-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+    }
+    #settings-modal.open { display: flex; }
+    .modal-panel {
+      background: var(--bg);
+      border: 1px solid var(--surface-2);
+      border-radius: 16px;
+      width: min(96vw, 560px);
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--surface);
+      font-weight: 700;
+      gap: 8px;
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 14px;
+    }
+    fieldset {
+      border: 1px solid var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 0;
+    }
+    legend {
+      padding: 0 6px;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    input[type="text"], input[type="password"], input[type="number"], input[type="time"], select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--surface-2);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 13px;
+      min-width: 140px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #log-list {
+      max-height: 140px;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      color: var(--text-muted);
+    }
+    .log-item { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .hint { font-size: 11px; color: var(--text-muted); }
+  </style>
+</head>
+<body data-state="IDLE">
+  <div id="night-overlay"></div>
+
+  <header>
+    <div class="badges">
+      <span class="badge"><span class="dot" id="dot-detect"></span><span id="lbl-detect">検知: OFF</span></span>
+      <span class="badge"><span class="dot" id="dot-cool"></span><span id="lbl-cool">待機中</span></span>
+      <span class="badge"><span class="dot" id="dot-net"></span><span id="lbl-net">通信: 待機</span></span>
+      <span class="badge"><span class="dot" id="dot-night"></span><span id="lbl-night">通常輝度</span></span>
+    </div>
+    <span id="clock">--:--</span>
+  </header>
+
+  <main>
+    <div id="face-wrap">
+      <svg id="face-svg" viewBox="0 0 200 200" aria-label="見守りキャラクターの表情">
+        <circle class="ring" cx="100" cy="100" r="86" />
+        <circle class="cheek" cx="62" cy="116" r="10" />
+        <circle class="cheek" cx="138" cy="116" r="10" />
+        <ellipse class="eye" cx="72" cy="86" rx="9" ry="12" />
+        <ellipse class="eye" cx="128" cy="86" rx="9" ry="12" />
+        <path class="mouth" id="mouth-path" d="M 78 128 Q 100 140 122 128" />
+      </svg>
+    </div>
+    <div id="state-label">待機中 (省電力)</div>
+
+    <div id="subtitle-box">
+      <div id="subtitle-user"></div>
+      <div id="subtitle-ai">カメラ接近検知をONにすると見守りを開始します</div>
+    </div>
+
+    <div id="alert-banner">
+      設定時間帯に一定時間の未検知が続いています。「停止 / 消音」または「話す」で解除できます。
+    </div>
+  </main>
+
+  <footer>
+    <button type="button" id="btn-talk" class="primary">話す</button>
+    <button type="button" id="btn-stop" class="danger">停止 / 消音</button>
+    <button type="button" id="btn-settings">設定</button>
+  </footer>
+
+  <!-- ローカル検知用（非表示・映像は保存/送信しない） -->
+  <video id="cam-video" playsinline muted autoplay></video>
+  <canvas id="cam-canvas" width="320" height="240"></canvas>
+
+  <!-- 設定モーダル -->
+  <div id="settings-modal" role="dialog" aria-modal="true" aria-label="設定">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <span>設定・在室ログ管理</span>
+        <div class="row">
+          <button type="button" id="btn-modal-stop" class="small danger">即時停止</button>
+          <button type="button" id="btn-close-settings" class="small">閉じる</button>
+        </div>
+      </div>
+      <form class="modal-body" id="settings-form" onsubmit="return false;">
+
+        <fieldset>
+          <legend>AIプロバイダ・音声入出力設定</legend>
+          <label>プロバイダ
+            <select id="cfg-provider">
+              <option value="gemini">Gemini API</option>
+              <option value="openai">OpenAI API</option>
+            </select>
+          </label>
+          <label>APIキー (端末内保存)
+            <input type="password" id="cfg-apikey" autocomplete="off" placeholder="キーを入力">
+          </label>
+          <label>ログ非保存オプション (対応API向け)
+            <input type="checkbox" id="cfg-no-store" checked>
+          </label>
+          <label>履歴保持数 (直近往復)
+            <input type="number" id="cfg-history-limit" min="1" max="15" value="6">
+          </label>
+          <label>起動モード
+            <select id="cfg-greet-mode">
+              <option value="tts">最安モード (端末TTS挨拶→傾聴)</option>
+              <option value="api">テキストAPI連動モード</option>
+            </select>
+          </label>
+          <label>音声入力方式
+            <select id="cfg-stt-mode">
+              <option value="browser">ブラウザ音声認識 (自動無音検知)</option>
+              <option value="api">マイク録音→API送信 (WebM/Opus)</option>
+            </select>
+          </label>
+          <label>読み上げ方式
+            <select id="cfg-tts-mode">
+              <option value="browser">端末内蔵TTS</option>
+              <option value="external">外部音声 (OpenAI TTS / 非対応時は内蔵へフォールバック)</option>
+            </select>
+          </label>
+          <label>字幕表示
+            <input type="checkbox" id="cfg-show-sub" checked>
+          </label>
+          <div class="row">
+            <button type="button" id="btn-clear-key" class="small">APIキー消去</button>
+            <button type="button" id="btn-clear-history" class="small">会話履歴を削除</button>
+            <button type="button" id="btn-reset-cfg" class="small">設定のみ初期化</button>
+          </div>
+          <div class="hint">※ APIキーはlocalStorageにのみ保存され、ソースコードには含まれません。録音データは送信後に即時破棄されます。</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>接近検知 (フレーム差分・ローカル完結)</legend>
+          <label>接近検知を有効にする
+            <input type="checkbox" id="cfg-detect-enabled">
+          </label>
+          <label>使用カメラ
+            <select id="cfg-facing">
+              <option value="user">フロントカメラ</option>
+              <option value="environment">アウトカメラ</option>
+            </select>
+          </label>
+          <label>検知感度 (1=低 〜 10=高)
+            <input type="number" id="cfg-sensitivity" min="1" max="10" value="5">
+          </label>
+          <label>判定間隔 (秒: 低スペック機は0.5〜1.0推奨)
+            <input type="number" id="cfg-interval" min="0.3" max="3.0" step="0.1" value="0.8">
+          </label>
+          <label>クールダウン時間 (秒: 初期180秒)
+            <input type="number" id="cfg-cooldown" min="10" max="1800" value="180">
+          </label>
+          <label>フレームアウト必要時間 (秒)
+            <input type="number" id="cfg-frameout" min="3" max="120" value="10">
+          </label>
+          <div class="row">
+            <button type="button" id="btn-test-trigger" class="small">接近検知をテスト発火</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>見守り・夜間省電力</legend>
+          <label>検知ウィンドウ開始
+            <input type="time" id="cfg-win-start" value="09:00">
+          </label>
+          <label>検知ウィンドウ終了
+            <input type="time" id="cfg-win-end" value="12:00">
+          </label>
+          <label>無反応アラート閾値 (分)
+            <input type="number" id="cfg-alert-mins" min="1" max="720" value="180">
+          </label>
+          <label>夜間消灯/輝度抑制 開始
+            <input type="time" id="cfg-night-start" value="22:00">
+          </label>
+          <label>夜間消灯/輝度抑制 終了
+            <input type="time" id="cfg-night-end" value="06:00">
+          </label>
+          <div class="row">
+            <button type="button" id="btn-test-alert" class="small">無反応アラートをテスト表示</button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>在室ログ管理 (タイムスタンプ・会話有無のみ)</legend>
+          <div id="log-list">ログはありません</div>
+          <div class="row">
+            <button type="button" id="btn-export-csv" class="small">CSV出力</button>
+            <button type="button" id="btn-export-json" class="small">JSON出力</button>
+            <button type="button" id="btn-clear-logs" class="small danger">ログ一括削除</button>
+            <button type="button" id="btn-clear-all" class="small danger">全データ初期化</button>
+          </div>
+        </fieldset>
+
+      </form>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY_CFG = 'mimamori_cfg_v1';
+  const STORAGE_KEY_LOGS = 'mimamori_logs_v1';
+  const STORAGE_KEY_HIST = 'mimamori_hist_v1';
+
+  const SILENCE_TIMEOUT_MS = 15000; // 仕様3.3: 無言15秒で終了復帰
+  const MAX_RECORD_MS = 12000;      // 録音API送信時の最大録音時間
+  const END_KEYWORDS = [
+    'ありがとう', 'バイバイ', 'ばいばい', 'さようなら', 'またね',
+    'おしまい', '終わり', 'おわり', '終了', 'もういいよ', '大丈夫だよ'
+  ];
+
+  const DEFAULT_CFG = {
+    provider: 'gemini',
+    apiKey: '',
+    noStore: true,
+    historyLimit: 6,
+    greetMode: 'tts',
+    sttMode: 'browser',
+    ttsMode: 'browser',
+    showSub: true,
+    detectEnabled: false,
+    facing: 'user',
+    sensitivity: 5,
+    intervalSec: 0.8,
+    cooldownSec: 180,
+    frameOutSec: 10,
+    winStart: '09:00',
+    winEnd: '12:00',
+    alertMins: 180,
+    nightStart: '22:00',
+    nightEnd: '06:00'
+  };
+
+  const SYSTEM_PROMPT =
+    'あなたは高齢者の暮らしに寄り添う優しい据え置き見守りパートナーです。' +
+    '体調や生活リズムを穏やかに気遣い、丁寧で分かりやすい短い口語（1〜3文）で返答してください。' +
+    'ロボットの移動コマンドや操作指示は出力しないでください。';
+
+  // ===== 安全なストレージ読み書き =====
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveJSON(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      console.warn('localStorage保存失敗:', e);
+    }
+  }
+
+  function clampNum(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  const loadedCfg = loadJSON(STORAGE_KEY_CFG, {});
+  let cfg = {
+    ...DEFAULT_CFG,
+    ...(loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg) ? loadedCfg : {})
+  };
+  const loadedLogs = loadJSON(STORAGE_KEY_LOGS, []);
+  let logs = Array.isArray(loadedLogs) ? loadedLogs : [];
+  const loadedHist = loadJSON(STORAGE_KEY_HIST, []);
+  let history = Array.isArray(loadedHist) ? loadedHist : [];
+
+  // ===== アプリ状態 =====
+  let uiState = 'IDLE';   // IDLE | TRIGGERED | LISTENING | THINKING | SPEAKING | ALERT | ERROR
+  let flowState = 'IDLE'; // IDLE | TRIGGERED | CONVERSING | COOLDOWN
+  let lastDetectedTs = Date.now();
+  let lastFrameOutTs = 0; // フレームアウト（動きなし）開始時刻
+  let cooldownUntilTs = 0;
+
+  let detectTimer = null;
+  let mediaStream = null;
+  let prevGray = null;
+
+  let recognition = null;
+  let mediaRecorder = null;
+  let micStream = null;
+  let recordedChunks = [];
+  let silenceTimer = null;
+  let recordLimitTimer = null;
+
+  let currentLogIndex = -1;
+  let activeAbort = null;
+  let currentAudio = null;
+  let currentAudioUrl = null;
+
+  let alertActive = false;
+  let alertSoundTimer = null;
+  let audioCtx = null;
+
+  let cameraSessionId = 0;
+  let talkSessionId = 0;
+
+  const $ = (id) => document.getElementById(id);
+  const video = $('cam-video');
+  const canvas = $('cam-canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const STATE_LABELS = {
+    IDLE: '待機中 (省電力)',
+    TRIGGERED: '接近を検知しました',
+    LISTENING: '聞いています...',
+    THINKING: '考えています...',
+    SPEAKING: 'お話しています',
+    ALERT: '見守り通知: 未検知が続いています',
+    ERROR: 'エラーが発生しました'
+  };
+
+  function saveCfg() {
+    saveJSON(STORAGE_KEY_CFG, cfg);
+  }
+
+  function saveLogs() {
+    if (logs.length > 500) {
+      logs = logs.slice(-500);
+    }
+    saveJSON(STORAGE_KEY_LOGS, logs);
+    renderLogs();
+  }
+
+  function saveHistory() {
+    const limit = Math.floor(clampNum(cfg.historyLimit, 1, 15, 6));
+    const maxItems = Math.max(2, limit * 2);
+    if (history.length > maxItems) {
+      history = history.slice(-maxItems);
+    }
+    saveJSON(STORAGE_KEY_HIST, history);
+  }
+
+  function updateTalkButton() {
+    const btn = $('btn-talk');
+    if (uiState === 'LISTENING') {
+      btn.textContent = '止める';
+      btn.className = 'listening';
+    } else if (uiState === 'SPEAKING') {
+      btn.textContent = '割り込んで話す';
+      btn.className = 'primary';
+    } else {
+      btn.textContent = '話す';
+      btn.className = 'primary';
+    }
+  }
+
+  function setUiState(next, subAi = null, subUser = null) {
+    uiState = next;
+    document.body.dataset.state = next;
+    $('state-label').textContent = STATE_LABELS[next] || next;
+    if (subAi !== null) $('subtitle-ai').textContent = subAi;
+    if (subUser !== null) $('subtitle-user').textContent = subUser;
+    updateTalkButton();
+    updateBadges();
+  }
+
+  function updateBadges() {
+    const now = Date.now();
+    let detectDot = '';
+    let detectLbl = '検知: OFF';
+    if (cfg.detectEnabled) {
+      if (!mediaStream) {
+        detectDot = 'warn';
+        detectLbl = '検知: 起動中';
+      } else if (flowState === 'CONVERSING' || flowState === 'TRIGGERED') {
+        detectDot = 'warn';
+        detectLbl = '検知: 一時停止';
+      } else if (flowState === 'COOLDOWN') {
+        detectDot = 'warn';
+        detectLbl = '検知: 離脱監視';
+      } else {
+        detectDot = 'on';
+        detectLbl = '検知: ON';
+      }
+    }
+    $('dot-detect').className = 'dot ' + detectDot;
+    $('lbl-detect').textContent = detectLbl;
+
+    const cdLeft = Math.max(0, Math.ceil((cooldownUntilTs - now) / 1000));
+    if (flowState === 'COOLDOWN') {
+      $('dot-cool').className = 'dot warn';
+      if (cdLeft > 0) {
+        $('lbl-cool').textContent = `クールダウン ${cdLeft}s`;
+      } else {
+        $('lbl-cool').textContent = 'フレームアウト待ち';
+      }
+    } else {
+      $('dot-cool').className = 'dot on';
+      $('lbl-cool').textContent = '待機中';
+    }
+
+    $('dot-net').className = 'dot ' + (uiState === 'THINKING' ? 'active' : (uiState === 'ERROR' ? 'err' : ''));
+    $('lbl-net').textContent = uiState === 'THINKING' ? '通信中' : (uiState === 'ERROR' ? '通信エラー' : '通信: 待機');
+
+    const night = isTimeInRange(new Date(), cfg.nightStart, cfg.nightEnd);
+    document.body.classList.toggle('night-dim', night && uiState === 'IDLE');
+    $('dot-night').className = 'dot ' + (night ? 'warn' : '');
+    $('lbl-night').textContent = night ? '夜間省電力' : '通常輝度';
+
+    $('subtitle-box').classList.toggle('hidden', !cfg.showSub);
+  }
+
+  function isTimeInRange(date, startHHMM, endHHMM) {
+    if (typeof startHHMM !== 'string' || typeof endHHMM !== 'string') return false;
+    const re = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    const sm = startHHMM.match(re);
+    const em = endHHMM.match(re);
+    if (!sm || !em) return false;
+    const cur = date.getHours() * 60 + date.getMinutes();
+    const start = Number(sm[1]) * 60 + Number(sm[2]);
+    const end = Number(em[1]) * 60 + Number(em[2]);
+    if (start <= end) return cur >= start && cur <= end;
+    return cur >= start || cur <= end;
+  }
+
+  function getGreetingByHour(hour) {
+    if (hour >= 5 && hour <= 10) return 'おはようございます。今日もゆっくり過ごしましょうね。';
+    if (hour >= 11 && hour <= 17) return 'こんにちは。少し休憩しませんか？';
+    return 'こんばんは。お疲れさまです。';
+  }
+
+  function formatTimeHHMM(date) {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+
+  // ===== プライバシー配慮エラー変換（APIキー・生レスポンス非露出） =====
+  function formatSafeApiError(status) {
+    if (status === 401 || status === 403) return 'APIキーが無効または権限がありません。設定を確認してください。';
+    if (status === 429) return 'APIの利用上限に達しています。少し時間をおいてお試しください。';
+    if (status >= 500) return 'AIサーバーが一時的に応答できません。';
+    if (status) return `AI通信でエラーが発生しました（コード: ${status}）。`;
+    return '通信に失敗しました。ネットワーク接続を確認してください。';
+  }
+
+  // ===== 穏やかな通知音 (Web Audio API: 外部ファイル不要) =====
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    } catch { /* ignore */ }
+  }
+
+  function playGentleChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25]; // C5 -> E5 の穏やかな2音
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.32);
+
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.32);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.32 + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.32 + 0.55);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.32);
+        osc.stop(now + idx * 0.32 + 0.6);
+      });
+    } catch { /* ignore */ }
+  }
+
+  // ===== カメラ接近検知 (320x240, setInterval, フレーム差分のみ) =====
+  function pauseDetectLoop() {
+    if (detectTimer) {
+      clearInterval(detectTimer);
+      detectTimer = null;
+    }
+    prevGray = null;
+  }
+
+  function resumeDetectLoop() {
+    if (!cfg.detectEnabled || !mediaStream || detectTimer) return;
+    if (flowState === 'CONVERSING' || flowState === 'TRIGGERED') return;
+    prevGray = null;
+    const intervalSec = clampNum(cfg.intervalSec, 0.3, 3.0, 0.8);
+    const ms = Math.max(300, Math.round(intervalSec * 1000));
+    detectTimer = setInterval(checkMotionFrame, ms);
+  }
+
+  async function startCamera() {
+    const mySession = ++cameraSessionId;
+    stopCamera(false);
+    if (!cfg.detectEnabled) {
+      updateBadges();
+      return;
+    }
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      cfg.detectEnabled = false;
+      $('cfg-detect-enabled').checked = false;
+      saveCfg();
+      setUiState('ERROR', 'カメラAPIを利用できません（HTTPSまたはlocalhostで開いてください）。');
+      return;
+    }
+
+    updateBadges();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: cfg.facing || 'user',
+          width: { ideal: 320 },
+          height: { ideal: 240 },
+          frameRate: { ideal: 5, max: 10 }
+        },
+        audio: false
+      });
+
+      if (mySession !== cameraSessionId || !cfg.detectEnabled) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      mediaStream = stream;
+      video.srcObject = mediaStream;
+      await video.play();
+
+      if (mySession !== cameraSessionId || !cfg.detectEnabled) {
+        stopCamera(false);
+        return;
+      }
+
+      resumeDetectLoop();
+      if (uiState === 'IDLE' || uiState === 'ERROR') {
+        setUiState('IDLE', '接近検知を見守り中です。近づくか「話す」を押してください。');
+      } else {
+        updateBadges();
+      }
+    } catch {
+      if (mySession !== cameraSessionId) return;
+      cfg.detectEnabled = false;
+      $('cfg-detect-enabled').checked = false;
+      saveCfg();
+      setUiState('ERROR', 'カメラ権限を取得できませんでした。ブラウザの設定を確認してください。');
+    }
+  }
+
+  function stopCamera(bumpSession = true) {
+    if (bumpSession) cameraSessionId++;
+    pauseDetectLoop();
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+    }
+    video.srcObject = null;
+    prevGray = null;
+    updateBadges();
+  }
+
+  function checkMotionFrame() {
+    if (!ctx || !mediaStream) return;
+    if (flowState !== 'IDLE' && flowState !== 'COOLDOWN') return;
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.drawImage(video, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+
+    // 4ピクセル間引き（低スペック機負荷対策・比較後フレーム即破棄）
+    const step = 4;
+    const sampleCount = Math.floor((w * h) / step);
+    const gray = new Uint8Array(sampleCount);
+    for (let i = 0, g = 0; g < sampleCount; i += step * 4, g++) {
+      gray[g] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+    }
+
+    let hasMotion = false;
+    if (prevGray && prevGray.length === gray.length) {
+      const sens = clampNum(cfg.sensitivity, 1, 10, 5);
+      const diffThresh = Math.max(12, 38 - sens * 2.4);
+      const ratioThresh = Math.max(0.015, 0.14 - sens * 0.012);
+
+      let changed = 0;
+      for (let i = 0; i < gray.length; i++) {
+        if (Math.abs(gray[i] - prevGray[i]) >= diffThresh) {
+          changed++;
+        }
+      }
+      hasMotion = (changed / gray.length) >= ratioThresh;
+    }
+    prevGray = gray;
+
+    if (flowState === 'IDLE') {
+      if (hasMotion) {
+        onProximityDetected(false);
+      }
+    } else if (flowState === 'COOLDOWN') {
+      // 仕様3.2: 動きがある間はフレームアウト起点をリセット、静止が続いたら起点を記録
+      if (hasMotion) {
+        lastFrameOutTs = 0;
+        lastDetectedTs = Date.now();
+      } else if (lastFrameOutTs === 0) {
+        lastFrameOutTs = Date.now();
+      }
+    }
+  }
+
+  // ===== AIプロバイダ抽象化レイヤー (Gemini / OpenAI) =====
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error('音声変換エラー'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function createAIProvider(providerName) {
+    if (providerName === 'openai') {
+      return {
+        async chat(userText, recent, apiKey, noStore, signal) {
+          const messages = [
+            { role: 'system', content: SYSTEM_PROMPT },
+            ...recent.map((m) => ({
+              role: m.role === 'model' ? 'assistant' : 'user',
+              content: m.text
+            })),
+            { role: 'user', content: userText }
+          ];
+
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+              model: 'gpt-4o-mini',
+              messages,
+              store: !noStore
+            }),
+            signal
+          });
+          if (!res.ok) throw { httpStatus: res.status };
+          const data = await res.json();
+          return data.choices?.[0]?.message?.content?.trim() || '';
+        },
+
+        async transcribeAndChat(audioBlob, recent, apiKey, noStore, signal) {
+          const form = new FormData();
+          form.append('file', audioBlob, 'speech.webm');
+          form.append('model', 'whisper-1');
+          form.append('language', 'ja');
+
+          const trRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${apiKey}` },
+            body: form,
+            signal
+          });
+          if (!trRes.ok) throw { httpStatus: trRes.status };
+          const trData = await trRes.json();
+          const userText = (trData.text || '').trim();
+          if (!userText) return { userText: '', reply: '' };
+
+          if (isEndKeyword(userText)) {
+            return { userText, reply: '', ended: true };
+          }
+          const reply = await this.chat(userText, recent, apiKey, noStore, signal);
+          return { userText, reply, ended: false };
+        },
+
+        async synthesizeSpeech(text, apiKey, signal) {
+          const res = await fetch('https://api.openai.com/v1/audio/speech', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+              model: 'tts-1',
+              voice: 'alloy',
+              input: text,
+              response_format: 'mp3'
+            }),
+            signal
+          });
+          if (!res.ok) return null;
+          return await res.blob();
+        }
+      };
+    }
+
+    // Gemini API アダプタ
+    return {
+      async chat(userText, recent, apiKey, _noStore, signal) {
+        const contents = [
+          ...recent.map((m) => ({
+            role: m.role === 'model' ? 'model' : 'user',
+            parts: [{ text: m.text }]
+          })),
+          { role: 'user', parts: [{ text: userText }] }
+        ];
+
+        const res = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents
+            }),
+            signal
+          }
+        );
+        if (!res.ok) throw { httpStatus: res.status };
+        const data = await res.json();
+        return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      },
+
+      async transcribeAndChat(audioBlob, recent, apiKey, _noStore, signal) {
+        const b64 = await blobToBase64(audioBlob);
+        const mimeType = audioBlob.type ? audioBlob.type.split(';')[0] : 'audio/webm';
+        const contents = [
+          ...recent.map((m) => ({
+            role: m.role === 'model' ? 'model' : 'user',
+            parts: [{ text: m.text }]
+          })),
+          {
+            role: 'user',
+            parts: [
+              {
+                text:
+                  '添付の音声を聞き取り、JSON形式で {"transcript":"聞き取った発話","reply":"優しい短い返答"} のみを返してください。' +
+                  '無音や聞き取れない場合は transcript を空文字にしてください。'
+              },
+              { inline_data: { mime_type: mimeType, data: b64 } }
+            ]
+          }
+        ];
+
+        const res = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              generationConfig: { responseMimeType: 'application/json' },
+              contents
+            }),
+            signal
+          }
+        );
+        if (!res.ok) throw { httpStatus: res.status };
+        const data = await res.json();
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        try {
+          const parsed = JSON.parse(rawText);
+          const userText = String(parsed.transcript || '').trim();
+          const reply = String(parsed.reply || '').trim();
+          return { userText, reply, ended: userText ? isEndKeyword(userText) : false };
+        } catch {
+          return { userText: '（音声入力）', reply: rawText, ended: false };
+        }
+      },
+
+      async synthesizeSpeech() {
+        return null; // 内蔵TTSへフォールバック
+      }
+    };
+  }
+
+  function isEndKeyword(text) {
+    const t = text.trim();
+    if (!t || t.length > 24) return false;
+    return END_KEYWORDS.some((kw) => t.includes(kw));
+  }
+
+  // ===== 接近検知・会話フロー =====
+  async function onProximityDetected(isTest = false) {
+    if (!isTest && flowState !== 'IDLE') return;
+
+    const myTalk = ++talkSessionId;
+    clearAlert(false);
+    lastDetectedTs = Date.now();
+    flowState = 'TRIGGERED';
+    pauseDetectLoop(); // 仕様3.1: 会話開始時は検知ループ一時停止
+
+    logs.push({
+      ts: new Date().toISOString(),
+      source: isTest ? 'test' : 'motion',
+      talked: false
+    });
+    currentLogIndex = logs.length - 1;
+    saveLogs();
+
+    setUiState('TRIGGERED', '接近を検知しました。お声がけしますね。', '');
+
+    const now = new Date();
+    let greeting = getGreetingByHour(now.getHours());
+    if (cfg.greetMode === 'api' && cfg.apiKey.trim()) {
+      try {
+        const prompt = `現在時刻は ${formatTimeHHMM(now)} です。相手が近づいてきました。時間帯に合う自然な第一声と体調を気遣う短い挨拶を1〜2文でしてください。`;
+        const aiGreet = await requestAIText(prompt, false, myTalk);
+        if (aiGreet) greeting = aiGreet;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+
+    if (myTalk !== talkSessionId) return;
+    await speakText(greeting, myTalk);
+
+    if (myTalk !== talkSessionId) return;
+    startListening(myTalk);
+  }
+
+  function handleTalkButtonClick() {
+    unlockAudio();
+
+    // 傾聴中・録音中に押した場合は「止める」として動作
+    if (uiState === 'LISTENING') {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        // 録音APIモードなら録音を終了してそのまま送信へ進む
+        mediaRecorder.stop();
+        return;
+      }
+      stopAll(true);
+      return;
+    }
+
+    // 発話中の割り込み：即座にキャンセルして傾聴開始（仕様5.3）
+    const wasConversing = (flowState === 'CONVERSING' || flowState === 'TRIGGERED');
+    stopAll(false);
+    clearAlert(false);
+
+    const myTalk = ++talkSessionId;
+    lastDetectedTs = Date.now();
+    pauseDetectLoop();
+
+    if (!wasConversing) {
+      logs.push({
+        ts: new Date().toISOString(),
+        source: 'manual',
+        talked: false
+      });
+      currentLogIndex = logs.length - 1;
+      saveLogs();
+    }
+
+    startListening(myTalk);
+  }
+
+  function startListening(myTalk) {
+    if (myTalk !== talkSessionId) return;
+    flowState = 'CONVERSING';
+    pauseDetectLoop();
+
+    // API録音モード（WebM/Opus）指定、またはSpeechRecognition非対応時
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (cfg.sttMode === 'api' || !SpeechRec) {
+      if (cfg.apiKey.trim()) {
+        startApiAudioRecording(myTalk);
+        return;
+      }
+      if (!SpeechRec) {
+        setUiState('ERROR', 'このブラウザは音声認識非対応です。APIキーを設定し「マイク録音→API送信」をお試しください。');
+        enterCooldown(10);
+        return;
+      }
+    }
+
+    startBrowserSpeechRecognition(SpeechRec, myTalk);
+  }
+
+  function startBrowserSpeechRecognition(SpeechRec, myTalk) {
+    cleanupAudioInputs();
+    setUiState('LISTENING', 'どうぞお話しください（おしまいと言うと終了します）', '');
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'ja-JP';
+      rec.interimResults = true;
+      rec.continuous = false;
+      recognition = rec;
+
+      let finalTranscript = '';
+      let handled = false;
+
+      silenceTimer = setTimeout(() => {
+        if (myTalk !== talkSessionId || handled) return;
+        handled = true;
+        cleanupAudioInputs();
+        setUiState('IDLE', 'またいつでも話しかけてくださいね。');
+        enterCooldown();
+      }, SILENCE_TIMEOUT_MS);
+
+      rec.onresult = (event) => {
+        if (myTalk !== talkSessionId) return;
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += text;
+          } else {
+            interim += text;
+          }
+        }
+        $('subtitle-user').textContent = 'あなた: ' + (finalTranscript || interim);
+      };
+
+      rec.onerror = (event) => {
+        if (myTalk !== talkSessionId || handled) return;
+        handled = true;
+        cleanupAudioInputs();
+        if (event.error === 'no-speech' || event.error === 'aborted') {
+          setUiState('IDLE', 'お声が聞こえませんでした。待機に戻ります。');
+          enterCooldown();
+        } else {
+          setUiState('ERROR', 'マイク権限または音声認識エラーが発生しました。設定を確認してください。');
+          enterCooldown(10);
+        }
+      };
+
+      rec.onend = async () => {
+        if (myTalk !== talkSessionId || handled) return;
+        handled = true;
+        cleanupAudioInputs();
+
+        const userText = finalTranscript.trim();
+        if (!userText) {
+          setUiState('IDLE', 'またお話ししましょうね。');
+          enterCooldown();
+          return;
+        }
+        await handleUserUtterance(userText, myTalk);
+      };
+
+      rec.start();
+    } catch {
+      setUiState('ERROR', '音声認識を開始できませんでした。');
+      enterCooldown(10);
+    }
+  }
+
+  // 仕様3.1 / 5.1 / 6: WebM/Opus 録音→API送信→送信後に参照を即時破棄
+  async function startApiAudioRecording(myTalk) {
+    cleanupAudioInputs();
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder === 'undefined') {
+      setUiState('ERROR', 'マイク録音機能を利用できません（HTTPSまたは対応ブラウザが必要です）。');
+      enterCooldown(10);
+      return;
+    }
+
+    setUiState('LISTENING', '録音中です。話し終わったら「止める」を押してください。', '');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (myTalk !== talkSessionId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      micStream = stream;
+
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      mediaRecorder = recorder;
+      recordedChunks = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        clearTimeout(recordLimitTimer);
+        recordLimitTimer = null;
+
+        // マイクとチャンク参照を速やかに解放（仕様3.1・6）
+        const blob = new Blob(recordedChunks, { type: mime || 'audio/webm' });
+        recordedChunks = [];
+        releaseMicStream();
+        mediaRecorder = null;
+
+        if (myTalk !== talkSessionId) return;
+        if (!blob.size) {
+          setUiState('IDLE', '音声が記録されませんでした。待機に戻ります。');
+          enterCooldown();
+          return;
+        }
+
+        await handleUserAudioBlob(blob, myTalk);
+      };
+
+      recorder.start();
+      recordLimitTimer = setTimeout(() => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          mediaRecorder.stop();
+        }
+      }, MAX_RECORD_MS);
+    } catch {
+      releaseMicStream();
+      setUiState('ERROR', 'マイク権限を取得できませんでした。');
+      enterCooldown(10);
+    }
+  }
+
+  function releaseMicStream() {
+    if (micStream) {
+      micStream.getTracks().forEach((t) => t.stop());
+      micStream = null;
+    }
+  }
+
+  function cleanupAudioInputs() {
+    clearTimeout(silenceTimer);
+    silenceTimer = null;
+    clearTimeout(recordLimitTimer);
+    recordLimitTimer = null;
+    if (recognition) {
+      try {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.abort();
+      } catch { /* ignore */ }
+      recognition = null;
+    }
+    if (mediaRecorder) {
+      try {
+        mediaRecorder.ondataavailable = null;
+        mediaRecorder.onstop = null;
+        if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      } catch { /* ignore */ }
+      mediaRecorder = null;
+    }
+    recordedChunks = [];
+    releaseMicStream();
+  }
+
+  async function handleUserUtterance(userText, myTalk) {
+    if (myTalk !== talkSessionId) return;
+    lastDetectedTs = Date.now();
+    markCurrentLogTalked();
+
+    if (isEndKeyword(userText)) {
+      const bye = 'こちらこそ、ありがとうございます。またいつでもお話ししましょうね。';
+      setUiState('SPEAKING', bye, 'あなた: ' + userText);
+      await speakText(bye, myTalk);
+      if (myTalk !== talkSessionId) return;
+      enterCooldown();
+      setUiState('IDLE', bye);
+      return;
+    }
+
+    setUiState('THINKING', '返事を考えています...', 'あなた: ' + userText);
+    try {
+      let reply;
+      if (!cfg.apiKey.trim()) {
+        reply = `「${userText}」ですね。設定画面でAPIキーを入力するとAIと会話できます。`;
+      } else {
+        reply = await requestAIText(userText, true, myTalk);
+      }
+
+      if (myTalk !== talkSessionId) return;
+      await speakText(reply, myTalk);
+
+      // 仕様3.3: 自然な会話継続（無言15秒または終了キーワードまで）
+      if (myTalk !== talkSessionId) return;
+      startListening(myTalk);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (myTalk !== talkSessionId) return;
+      setUiState('ERROR', formatSafeApiError(e?.httpStatus));
+      enterCooldown(15);
+    }
+  }
+
+  async function handleUserAudioBlob(audioBlob, myTalk) {
+    if (myTalk !== talkSessionId) return;
+    lastDetectedTs = Date.now();
+    markCurrentLogTalked();
+    setUiState('THINKING', '音声を聞き取って考えています...', 'あなた: （音声送信中）');
+
+    if (activeAbort) activeAbort.abort();
+    const controller = new AbortController();
+    activeAbort = controller;
+
+    try {
+      const provider = createAIProvider(cfg.provider);
+      const limit = Math.floor(clampNum(cfg.historyLimit, 1, 15, 6));
+      const recent = history.slice(-(limit * 2));
+      const result = await provider.transcribeAndChat(
+        audioBlob, recent, cfg.apiKey.trim(), Boolean(cfg.noStore), controller.signal
+      );
+
+      if (myTalk !== talkSessionId) return;
+      if (!result.userText) {
+        setUiState('IDLE', 'お声を聞き取れませんでした。待機に戻ります。', '');
+        enterCooldown();
+        return;
+      }
+
+      $('subtitle-user').textContent = 'あなた: ' + result.userText;
+      if (result.ended) {
+        const bye = 'またいつでもお声がけくださいね。';
+        await speakText(bye, myTalk);
+        if (myTalk !== talkSessionId) return;
+        enterCooldown();
+        setUiState('IDLE', bye);
+        return;
+      }
+
+      const reply = result.reply || 'すみません、うまくお返事できませんでした。';
+      history.push({ role: 'user', text: result.userText });
+      history.push({ role: 'model', text: reply });
+      saveHistory();
+
+      await speakText(reply, myTalk);
+      if (myTalk !== talkSessionId) return;
+      startListening(myTalk);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (myTalk !== talkSessionId) return;
+      setUiState('ERROR', formatSafeApiError(e?.httpStatus));
+      enterCooldown(15);
+    } finally {
+      if (activeAbort === controller) activeAbort = null;
+    }
+  }
+
+  async function requestAIText(userText, saveToHistory, myTalk) {
+    if (activeAbort) activeAbort.abort();
+    const controller = new AbortController();
+    activeAbort = controller;
+
+    try {
+      const provider = createAIProvider(cfg.provider);
+      const limit = Math.floor(clampNum(cfg.historyLimit, 1, 15, 6));
+      const recent = history.slice(-(limit * 2));
+      const reply = await provider.chat(userText, recent, cfg.apiKey.trim(), Boolean(cfg.noStore), controller.signal);
+      if (!reply) throw new Error('empty');
+
+      if (saveToHistory && myTalk === talkSessionId) {
+        history.push({ role: 'user', text: userText });
+        history.push({ role: 'model', text: reply });
+        saveHistory();
+      }
+      return reply;
+    } finally {
+      if (activeAbort === controller) activeAbort = null;
+    }
+  }
+
+  function markCurrentLogTalked() {
+    if (currentLogIndex >= 0 && logs[currentLogIndex]) {
+      logs[currentLogIndex].talked = true;
+      saveLogs();
+    }
+  }
+
+  // ===== 音声読み上げ (内蔵TTS / 外部音声 + 即座のメモリ解放) =====
+  function stopPlayback() {
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    }
+    if (currentAudio) {
+      try {
+        currentAudio.onended = null;
+        currentAudio.onerror = null;
+        currentAudio.pause();
+        currentAudio.src = '';
+      } catch { /* ignore */ }
+      currentAudio = null;
+    }
+    if (currentAudioUrl) {
+      URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = null;
+    }
+  }
+
+  async function speakText(text, myTalk) {
+    if (myTalk !== talkSessionId) return;
+    stopPlayback();
+    setUiState('SPEAKING', text);
+
+    // 外部音声モード（OpenAI選択時かつAPIキーあり）
+    if (cfg.ttsMode === 'external' && cfg.apiKey.trim()) {
+      const controller = new AbortController();
+      activeAbort = controller;
+      try {
+        const provider = createAIProvider(cfg.provider);
+        const audioBlob = await provider.synthesizeSpeech(text, cfg.apiKey.trim(), controller.signal);
+        if (activeAbort === controller) activeAbort = null;
+        if (myTalk !== talkSessionId) return;
+
+        if (audioBlob) {
+          await playAudioBlobOnce(audioBlob, myTalk);
+          return;
+        }
+      } catch (e) {
+        if (activeAbort === controller) activeAbort = null;
+        if (e && e.name === 'AbortError') return;
+        // 失敗時は端末内蔵TTSへフォールバック
+      }
+    }
+
+    if (myTalk !== talkSessionId) return;
+    await speakWithBrowserTTS(text, myTalk);
+  }
+
+  function playAudioBlobOnce(blob, myTalk) {
+    return new Promise((resolve) => {
+      if (myTalk !== talkSessionId) {
+        resolve();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      currentAudioUrl = url;
+      const audio = new Audio(url);
+      currentAudio = audio;
+
+      const finish = () => {
+        stopPlayback(); // 再生後に即破棄（仕様6）
+        resolve();
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      audio.play().catch(finish);
+    });
+  }
+
+  function speakWithBrowserTTS(text, myTalk) {
+    return new Promise((resolve) => {
+      if (myTalk !== talkSessionId) {
+        resolve();
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        setTimeout(resolve, 2500);
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const uttr = new SpeechSynthesisUtterance(text);
+        uttr.lang = 'ja-JP';
+        uttr.rate = 0.95;
+
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(fallbackTimer);
+          resolve();
+        };
+        const fallbackTimer = setTimeout(done, Math.max(4000, text.length * 260 + 2000));
+        uttr.onend = done;
+        uttr.onerror = done;
+
+        window.speechSynthesis.speak(uttr);
+      } catch {
+        setTimeout(resolve, 2000);
+      }
+    });
+  }
+
+  function enterCooldown(customSec = null) {
+    const sec = customSec !== null ? customSec : clampNum(cfg.cooldownSec, 10, 1800, 180);
+    flowState = 'COOLDOWN';
+    cooldownUntilTs = Date.now() + sec * 1000;
+    lastFrameOutTs = 0; // クールダウン開始後にフレームアウトを計測開始
+    resumeDetectLoop();
+    updateBadges();
+  }
+
+  function stopAll(resetUi = true) {
+    talkSessionId++;
+    cleanupAudioInputs();
+    if (activeAbort) {
+      activeAbort.abort();
+      activeAbort = null;
+    }
+    stopPlayback();
+    clearAlert(false);
+
+    flowState = 'IDLE';
+    cooldownUntilTs = 0;
+    lastFrameOutTs = 0;
+    resumeDetectLoop();
+
+    if (resetUi) {
+      setUiState('IDLE', '停止しました。待機中です。', '');
+    } else {
+      updateBadges();
+    }
+  }
+
+  // ===== 無反応アラート（画面表示 + 穏やかな通知音） =====
+  function triggerAlert() {
+    if (alertActive) return;
+    alertActive = true;
+    $('alert-banner').classList.add('show');
+    setUiState('ALERT', '一定時間、動きが検知されていません。「停止 / 消音」で解除できます。');
+
+    playGentleChime();
+    clearInterval(alertSoundTimer);
+    alertSoundTimer = setInterval(() => {
+      if (alertActive) playGentleChime();
+    }, 15000);
+  }
+
+  function clearAlert(resetUi = true) {
+    clearInterval(alertSoundTimer);
+    alertSoundTimer = null;
+    if (!alertActive) return;
+    alertActive = false;
+    $('alert-banner').classList.remove('show');
+    lastDetectedTs = Date.now();
+    if (resetUi && uiState === 'ALERT') {
+      setUiState('IDLE', 'アラートを解除しました。');
+    }
+  }
+
+  // ===== 1秒周期監視（時計 / クールダウン＋フレームアウト / 夜間 / 無反応アラート） =====
+  function tick() {
+    const now = new Date();
+    const nowTs = now.getTime();
+    $('clock').textContent = formatTimeHHMM(now);
+
+    // 仕様3.2: クールダウン満了 かつ フレームアウト継続時間満了の両方でIDLE復帰
+    if (flowState === 'COOLDOWN' && nowTs >= cooldownUntilTs) {
+      const frameOutMs = clampNum(cfg.frameOutSec, 3, 120, 10) * 1000;
+      const camInactive = !cfg.detectEnabled || !mediaStream;
+      const frameOutDone = lastFrameOutTs > 0 && (nowTs - lastFrameOutTs >= frameOutMs);
+      if (camInactive || frameOutDone) {
+        flowState = 'IDLE';
+        lastFrameOutTs = 0;
+        if (uiState === 'IDLE') {
+          $('subtitle-user').textContent = '';
+        }
+      }
+    }
+
+    if (cfg.detectEnabled && flowState === 'IDLE' && !alertActive) {
+      const inWindow = isTimeInRange(now, cfg.winStart, cfg.winEnd);
+      const alertMs = clampNum(cfg.alertMins, 1, 720, 180) * 60 * 1000;
+      if (inWindow && (nowTs - lastDetectedTs >= alertMs)) {
+        triggerAlert();
+      }
+    }
+
+    updateBadges();
+  }
+
+  // ===== 在室ログ表示・出力 =====
+  function renderLogs() {
+    const el = $('log-list');
+    el.textContent = '';
+    if (!logs.length) {
+      el.textContent = 'ログはありません';
+      return;
+    }
+    const recent = logs.slice(-50).reverse();
+    for (const item of recent) {
+      const row = document.createElement('div');
+      row.className = 'log-item';
+      const dt = item.ts ? new Date(item.ts).toLocaleString('ja-JP') : '-';
+      const src = item.source === 'manual' ? '手動' : (item.source === 'test' ? 'テスト' : '接近');
+      const talked = item.talked ? '会話あり' : '挨拶/検知のみ';
+      row.textContent = `${dt} | ${src} | ${talked}`;
+      el.appendChild(row);
+    }
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCSV() {
+    const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['timestamp', 'source', 'talked'].join(',');
+    const rows = logs.map((l) => [escapeCell(l.ts), escapeCell(l.source), escapeCell(Boolean(l.talked))].join(','));
+    const csv = '\uFEFF' + [header, ...rows].join('\r\n');
+    downloadFile(`mimamori_logs_${Date.now()}.csv`, csv, 'text/csv;charset=utf-8');
+  }
+
+  function exportJSON() {
+    downloadFile(`mimamori_logs_${Date.now()}.json`, JSON.stringify(logs, null, 2), 'application/json');
+  }
+
+  // ===== 設定UI同期・イベント登録 =====
+  function syncFormFromCfg() {
+    $('cfg-provider').value = cfg.provider;
+    $('cfg-apikey').value = cfg.apiKey;
+    $('cfg-no-store').checked = Boolean(cfg.noStore);
+    $('cfg-history-limit').value = cfg.historyLimit;
+    $('cfg-greet-mode').value = cfg.greetMode;
+    $('cfg-stt-mode').value = cfg.sttMode;
+    $('cfg-tts-mode').value = cfg.ttsMode;
+    $('cfg-show-sub').checked = Boolean(cfg.showSub);
+    $('cfg-detect-enabled').checked = Boolean(cfg.detectEnabled);
+    $('cfg-facing').value = cfg.facing;
+    $('cfg-sensitivity').value = cfg.sensitivity;
+    $('cfg-interval').value = cfg.intervalSec;
+    $('cfg-cooldown').value = cfg.cooldownSec;
+    $('cfg-frameout').value = cfg.frameOutSec;
+    $('cfg-win-start').value = cfg.winStart;
+    $('cfg-win-end').value = cfg.winEnd;
+    $('cfg-alert-mins').value = cfg.alertMins;
+    $('cfg-night-start').value = cfg.nightStart;
+    $('cfg-night-end').value = cfg.nightEnd;
+  }
+
+  function bindEvents() {
+    $('btn-talk').addEventListener('click', handleTalkButtonClick);
+    $('btn-stop').addEventListener('click', () => { unlockAudio(); stopAll(true); });
+
+    const modal = $('settings-modal');
+    $('btn-settings').addEventListener('click', () => {
+      unlockAudio();
+      syncFormFromCfg();
+      renderLogs();
+      modal.classList.add('open');
+    });
+    $('btn-close-settings').addEventListener('click', () => modal.classList.remove('open'));
+    $('btn-modal-stop').addEventListener('click', () => {
+      stopAll(true);
+      modal.classList.remove('open');
+    });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) {
+        modal.classList.remove('open');
+      }
+    });
+
+    // AI・音声設定
+    $('cfg-provider').addEventListener('change', (e) => { cfg.provider = e.target.value; saveCfg(); });
+    $('cfg-apikey').addEventListener('change', (e) => { cfg.apiKey = e.target.value.trim(); saveCfg(); });
+    $('cfg-no-store').addEventListener('change', (e) => { cfg.noStore = e.target.checked; saveCfg(); });
+    $('cfg-history-limit').addEventListener('change', (e) => {
+      cfg.historyLimit = Math.floor(clampNum(e.target.value, 1, 15, 6));
+      e.target.value = cfg.historyLimit;
+      saveCfg();
+      saveHistory();
+    });
+    $('cfg-greet-mode').addEventListener('change', (e) => { cfg.greetMode = e.target.value; saveCfg(); });
+    $('cfg-stt-mode').addEventListener('change', (e) => { cfg.sttMode = e.target.value; saveCfg(); });
+    $('cfg-tts-mode').addEventListener('change', (e) => { cfg.ttsMode = e.target.value; saveCfg(); });
+    $('cfg-show-sub').addEventListener('change', (e) => { cfg.showSub = e.target.checked; saveCfg(); updateBadges(); });
+
+    $('btn-clear-key').addEventListener('click', () => {
+      cfg.apiKey = '';
+      $('cfg-apikey').value = '';
+      saveCfg();
+    });
+    $('btn-clear-history').addEventListener('click', () => {
+      if (!confirm('会話履歴をすべて削除しますか？')) return;
+      history = [];
+      saveHistory();
+    });
+    $('btn-reset-cfg').addEventListener('click', () => {
+      if (!confirm('設定を初期値に戻しますか？（在室ログと会話履歴は残ります）')) return;
+      stopCamera();
+      cfg = { ...DEFAULT_CFG };
+      saveCfg();
+      syncFormFromCfg();
+      updateBadges();
+    });
+
+    // 接近検知設定
+    $('cfg-detect-enabled').addEventListener('change', (e) => {
+      cfg.detectEnabled = e.target.checked;
+      saveCfg();
+      if (cfg.detectEnabled) {
+        lastDetectedTs = Date.now();
+        startCamera();
+      } else {
+        stopCamera();
+      }
+    });
+    $('cfg-facing').addEventListener('change', (e) => {
+      cfg.facing = e.target.value;
+      saveCfg();
+      if (cfg.detectEnabled) startCamera();
+    });
+    $('cfg-sensitivity').addEventListener('change', (e) => {
+      cfg.sensitivity = Math.floor(clampNum(e.target.value, 1, 10, 5));
+      e.target.value = cfg.sensitivity;
+      saveCfg();
+    });
+    $('cfg-interval').addEventListener('change', (e) => {
+      cfg.intervalSec = clampNum(e.target.value, 0.3, 3.0, 0.8);
+      e.target.value = cfg.intervalSec;
+      saveCfg();
+      if (cfg.detectEnabled) startCamera();
+    });
+    $('cfg-cooldown').addEventListener('change', (e) => {
+      cfg.cooldownSec = Math.floor(clampNum(e.target.value, 10, 1800, 180));
+      e.target.value = cfg.cooldownSec;
+      saveCfg();
+    });
+    $('cfg-frameout').addEventListener('change', (e) => {
+      cfg.frameOutSec = Math.floor(clampNum(e.target.value, 3, 120, 10));
+      e.target.value = cfg.frameOutSec;
+      saveCfg();
+    });
+    $('btn-test-trigger').addEventListener('click', () => {
+      unlockAudio();
+      modal.classList.remove('open');
+      stopAll(false);
+      onProximityDetected(true);
+    });
+
+    // 見守り・夜間設定
+    $('cfg-win-start').addEventListener('change', (e) => { cfg.winStart = e.target.value || DEFAULT_CFG.winStart; saveCfg(); });
+    $('cfg-win-end').addEventListener('change', (e) => { cfg.winEnd = e.target.value || DEFAULT_CFG.winEnd; saveCfg(); });
+    $('cfg-alert-mins').addEventListener('change', (e) => {
+      cfg.alertMins = Math.floor(clampNum(e.target.value, 1, 720, 180));
+      e.target.value = cfg.alertMins;
+      saveCfg();
+    });
+    $('cfg-night-start').addEventListener('change', (e) => { cfg.nightStart = e.target.value || DEFAULT_CFG.nightStart; saveCfg(); updateBadges(); });
+    $('cfg-night-end').addEventListener('change', (e) => { cfg.nightEnd = e.target.value || DEFAULT_CFG.nightEnd; saveCfg(); updateBadges(); });
+    $('btn-test-alert').addEventListener('click', () => {
+      unlockAudio();
+      modal.classList.remove('open');
+      triggerAlert();
+    });
+
+    // ログ・全データ初期化
+    $('btn-export-csv').addEventListener('click', exportCSV);
+    $('btn-export-json').addEventListener('click', exportJSON);
+    $('btn-clear-logs').addEventListener('click', () => {
+      if (!confirm('在室ログをすべて削除しますか？')) return;
+      logs = [];
+      currentLogIndex = -1;
+      saveLogs();
+    });
+    $('btn-clear-all').addEventListener('click', () => {
+      if (!confirm('APIキー・設定・会話履歴・在室ログをすべて初期化しますか？')) return;
+      stopAll(true);
+      stopCamera();
+      try {
+        localStorage.removeItem(STORAGE_KEY_CFG);
+        localStorage.removeItem(STORAGE_KEY_LOGS);
+        localStorage.removeItem(STORAGE_KEY_HIST);
+      } catch { /* ignore */ }
+      cfg = { ...DEFAULT_CFG };
+      logs = [];
+      history = [];
+      currentLogIndex = -1;
+      syncFormFromCfg();
+      renderLogs();
+      updateBadges();
+    });
+
+    window.addEventListener('beforeunload', () => {
+      stopAll(false);
+      stopCamera();
+    });
+  }
+
+  // ===== 初期化 =====
+  syncFormFromCfg();
+  renderLogs();
+  bindEvents();
+  tick();
+  setInterval(tick, 1000);
+  if (cfg.detectEnabled) {
+    startCamera();
+  }
+})();
+</script>
+</body>
+</html>
