@@ -57,6 +57,7 @@
       gap: 8px;
       flex-wrap: wrap;
       z-index: 10;
+      flex-shrink: 0;
     }
     .badges {
       display: flex;
@@ -83,23 +84,26 @@
     .dot.err { background: var(--err); }
     .dot.active { background: var(--accent); }
 
-    /* メイン表情キャンバス */
+    /* メイン領域（上寄せ配置） */
     main {
       flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 12px;
+      justify-content: flex-start;
+      padding: 10px 14px 12px;
       position: relative;
+      overflow-y: auto;
     }
 
+    /* 顔サイズを小さくして上寄せ */
     #face-wrap {
-      width: min(72vw, 320px);
-      height: min(72vw, 320px);
+      width: min(48vw, 200px);
+      height: min(48vw, 200px);
       display: flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
 
     #face-svg {
@@ -183,18 +187,18 @@
     body[data-state="ERROR"] .ring { stroke: var(--err); opacity: 1; }
 
     #state-label {
-      margin-top: 4px;
-      font-size: 14px;
+      margin-top: 2px;
+      font-size: 13px;
       color: var(--text-muted);
       letter-spacing: 0.04em;
     }
 
     /* 字幕エリア */
     #subtitle-box {
-      width: min(92vw, 560px);
-      min-height: 54px;
-      margin-top: 12px;
-      padding: 10px 14px;
+      width: min(92vw, 520px);
+      min-height: 52px;
+      margin-top: 8px;
+      padding: 9px 14px;
       background: rgba(30, 41, 59, 0.85);
       border-radius: 12px;
       border: 1px solid var(--surface-2);
@@ -214,45 +218,99 @@
     /* 無反応アラートバナー */
     #alert-banner {
       display: none;
-      width: min(92vw, 560px);
-      margin-top: 10px;
-      padding: 10px 14px;
+      width: min(92vw, 520px);
+      margin-top: 8px;
+      padding: 9px 14px;
       background: rgba(245, 158, 11, 0.2);
       border: 1px solid var(--warn);
       border-radius: 12px;
       color: #fde68a;
-      font-size: 14px;
+      font-size: 13px;
       text-align: center;
     }
     #alert-banner.show { display: block; }
 
-    /* 下部大きな操作ボタン */
-    footer {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr 0.8fr;
-      gap: 10px;
-      padding: 12px;
-      background: rgba(15, 23, 42, 0.95);
-      border-top: 1px solid var(--surface);
-      z-index: 10;
+    /* メイン丸ボタン（話す・停止/消音の2つを横並び・やや上寄りに配置） */
+    .main-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 28px;
+      margin-top: 22px;
+      margin-bottom: 8px;
+      width: 100%;
+      flex-shrink: 0;
     }
+
     button {
       font: inherit;
       color: var(--text);
       background: var(--surface);
       border: 1px solid var(--surface-2);
       border-radius: 14px;
-      padding: 14px 10px;
+      padding: 12px 14px;
       font-size: 16px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease;
+      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
     }
-    button:active { transform: scale(0.97); }
+    button:active { transform: scale(0.95); }
     button.primary { background: #0284c7; border-color: #38bdf8; }
     button.listening { background: #0f766e; border-color: #2dd4bf; }
     button.danger { background: #991b1b; border-color: #ef4444; }
     button.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+
+    button.circle-btn {
+      width: clamp(108px, 34vw, 136px);
+      height: clamp(108px, 34vw, 136px);
+      border-radius: 50%;
+      border-width: 2px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+    }
+
+    /* 一番下の真ん中に「設定」ボタン */
+    footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid var(--surface);
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    #btn-settings {
+      min-width: 148px;
+      padding: 10px 26px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* 画面高さが小さい端末・横向き時の自動調整 */
+    @media (max-height: 620px) {
+      #face-wrap {
+        width: min(36vw, 150px);
+        height: min(36vw, 150px);
+      }
+      .main-actions {
+        margin-top: 12px;
+        gap: 20px;
+      }
+      button.circle-btn {
+        width: 96px;
+        height: 96px;
+        font-size: 15px;
+      }
+    }
 
     /* 隠しビデオ・キャンバス (QVGA差分検知用) */
     #cam-video, #cam-canvas {
@@ -267,7 +325,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 99999;
       padding: 12px;
     }
     #settings-modal.open { display: flex; }
@@ -327,7 +385,7 @@
       border-radius: 8px;
       padding: 6px 8px;
       font-size: 13px;
-      min-width: 140px;
+      min-width: 150px;
     }
     .row {
       display: flex;
@@ -347,6 +405,7 @@
     }
     .log-item { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .hint { font-size: 11px; color: var(--text-muted); }
+    #api-test-status { font-size: 12px; color: var(--accent); min-height: 16px; }
   </style>
 </head>
 <body data-state="IDLE">
@@ -383,11 +442,14 @@
     <div id="alert-banner">
       設定時間帯に一定時間の未検知が続いています。「停止 / 消音」または「話す」で解除できます。
     </div>
+
+    <div class="main-actions">
+      <button type="button" id="btn-talk" class="circle-btn primary">話す</button>
+      <button type="button" id="btn-stop" class="circle-btn danger">停止 / 消音</button>
+    </div>
   </main>
 
   <footer>
-    <button type="button" id="btn-talk" class="primary">話す</button>
-    <button type="button" id="btn-stop" class="danger">停止 / 消音</button>
     <button type="button" id="btn-settings">設定</button>
   </footer>
 
@@ -415,9 +477,17 @@
               <option value="openai">OpenAI API</option>
             </select>
           </label>
+          <label>使用モデル名
+            <input type="text" id="cfg-model" autocomplete="off" placeholder="gemini-helium">
+          </label>
           <label>APIキー (端末内保存)
             <input type="password" id="cfg-apikey" autocomplete="off" placeholder="キーを入力">
           </label>
+          <div class="row">
+            <button type="button" id="btn-test-api" class="small primary">API接続テスト</button>
+            <button type="button" id="btn-clear-key" class="small">APIキー消去</button>
+          </div>
+          <div id="api-test-status"></div>
           <label>ログ非保存オプション (対応API向け)
             <input type="checkbox" id="cfg-no-store" checked>
           </label>
@@ -446,11 +516,10 @@
             <input type="checkbox" id="cfg-show-sub" checked>
           </label>
           <div class="row">
-            <button type="button" id="btn-clear-key" class="small">APIキー消去</button>
             <button type="button" id="btn-clear-history" class="small">会話履歴を削除</button>
             <button type="button" id="btn-reset-cfg" class="small">設定のみ初期化</button>
           </div>
-          <div class="hint">※ APIキーはlocalStorageにのみ保存され、ソースコードには含まれません。録音データは送信後に即時破棄されます。</div>
+          <div class="hint">※ APIキーはlocalStorageにのみ保存され、録音データは送信後に即時破棄されます。</div>
         </fieldset>
 
         <fieldset>
@@ -526,8 +595,11 @@
   const STORAGE_KEY_LOGS = 'mimamori_logs_v1';
   const STORAGE_KEY_HIST = 'mimamori_hist_v1';
 
-  const SILENCE_TIMEOUT_MS = 15000; // 仕様3.3: 無言15秒で終了復帰
-  const MAX_RECORD_MS = 12000;      // 録音API送信時の最大録音時間
+  const DEFAULT_GEMINI_MODEL = 'gemini-helium';
+  const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+
+  const SILENCE_TIMEOUT_MS = 15000;
+  const MAX_RECORD_MS = 12000;
   const END_KEYWORDS = [
     'ありがとう', 'バイバイ', 'ばいばい', 'さようなら', 'またね',
     'おしまい', '終わり', 'おわり', '終了', 'もういいよ', '大丈夫だよ'
@@ -535,6 +607,8 @@
 
   const DEFAULT_CFG = {
     provider: 'gemini',
+    geminiModel: DEFAULT_GEMINI_MODEL,
+    openaiModel: DEFAULT_OPENAI_MODEL,
     apiKey: '',
     noStore: true,
     historyLimit: 6,
@@ -591,16 +665,20 @@
     ...DEFAULT_CFG,
     ...(loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg) ? loadedCfg : {})
   };
+  if (!cfg.geminiModel) cfg.geminiModel = DEFAULT_GEMINI_MODEL;
+  if (!cfg.openaiModel) cfg.openaiModel = DEFAULT_OPENAI_MODEL;
+
   const loadedLogs = loadJSON(STORAGE_KEY_LOGS, []);
   let logs = Array.isArray(loadedLogs) ? loadedLogs : [];
   const loadedHist = loadJSON(STORAGE_KEY_HIST, []);
   let history = Array.isArray(loadedHist) ? loadedHist : [];
 
   // ===== アプリ状態 =====
-  let uiState = 'IDLE';   // IDLE | TRIGGERED | LISTENING | THINKING | SPEAKING | ALERT | ERROR
-  let flowState = 'IDLE'; // IDLE | TRIGGERED | CONVERSING | COOLDOWN
+  let uiState = 'IDLE';      // IDLE | TRIGGERED | LISTENING | THINKING | SPEAKING | ALERT | ERROR
+  let flowState = 'IDLE';    // IDLE | TRIGGERED | CONVERSING | COOLDOWN
+  let lastErrorKind = '';    // '' | 'net' | 'device'
   let lastDetectedTs = Date.now();
-  let lastFrameOutTs = 0; // フレームアウト（動きなし）開始時刻
+  let lastFrameOutTs = 0;
   let cooldownUntilTs = 0;
 
   let detectTimer = null;
@@ -641,6 +719,12 @@
     ERROR: 'エラーが発生しました'
   };
 
+  function getActiveModelName() {
+    return cfg.provider === 'openai'
+      ? (cfg.openaiModel || DEFAULT_OPENAI_MODEL).trim()
+      : (cfg.geminiModel || DEFAULT_GEMINI_MODEL).trim();
+  }
+
   function saveCfg() {
     saveJSON(STORAGE_KEY_CFG, cfg);
   }
@@ -666,18 +750,19 @@
     const btn = $('btn-talk');
     if (uiState === 'LISTENING') {
       btn.textContent = '止める';
-      btn.className = 'listening';
+      btn.className = 'circle-btn listening';
     } else if (uiState === 'SPEAKING') {
       btn.textContent = '割り込んで話す';
-      btn.className = 'primary';
+      btn.className = 'circle-btn primary';
     } else {
       btn.textContent = '話す';
-      btn.className = 'primary';
+      btn.className = 'circle-btn primary';
     }
   }
 
-  function setUiState(next, subAi = null, subUser = null) {
+  function setUiState(next, subAi = null, subUser = null, errKind = '') {
     uiState = next;
+    lastErrorKind = next === 'ERROR' ? (errKind || 'device') : '';
     document.body.dataset.state = next;
     $('state-label').textContent = STATE_LABELS[next] || next;
     if (subAi !== null) $('subtitle-ai').textContent = subAi;
@@ -711,18 +796,25 @@
     const cdLeft = Math.max(0, Math.ceil((cooldownUntilTs - now) / 1000));
     if (flowState === 'COOLDOWN') {
       $('dot-cool').className = 'dot warn';
-      if (cdLeft > 0) {
-        $('lbl-cool').textContent = `クールダウン ${cdLeft}s`;
-      } else {
-        $('lbl-cool').textContent = 'フレームアウト待ち';
-      }
+      $('lbl-cool').textContent = cdLeft > 0 ? `クールダウン ${cdLeft}s` : 'フレームアウト待ち';
     } else {
       $('dot-cool').className = 'dot on';
       $('lbl-cool').textContent = '待機中';
     }
 
-    $('dot-net').className = 'dot ' + (uiState === 'THINKING' ? 'active' : (uiState === 'ERROR' ? 'err' : ''));
-    $('lbl-net').textContent = uiState === 'THINKING' ? '通信中' : (uiState === 'ERROR' ? '通信エラー' : '通信: 待機');
+    if (uiState === 'THINKING') {
+      $('dot-net').className = 'dot active';
+      $('lbl-net').textContent = '通信中';
+    } else if (uiState === 'ERROR' && lastErrorKind === 'net') {
+      $('dot-net').className = 'dot err';
+      $('lbl-net').textContent = '通信エラー';
+    } else if (uiState === 'ERROR') {
+      $('dot-net').className = 'dot warn';
+      $('lbl-net').textContent = '機器エラー';
+    } else {
+      $('dot-net').className = 'dot';
+      $('lbl-net').textContent = '通信: 待機';
+    }
 
     const night = isTimeInRange(new Date(), cfg.nightStart, cfg.nightEnd);
     document.body.classList.toggle('night-dim', night && uiState === 'IDLE');
@@ -756,15 +848,48 @@
   }
 
   // ===== プライバシー配慮エラー変換（APIキー・生レスポンス非露出） =====
-  function formatSafeApiError(status) {
-    if (status === 401 || status === 403) return 'APIキーが無効または権限がありません。設定を確認してください。';
-    if (status === 429) return 'APIの利用上限に達しています。少し時間をおいてお試しください。';
-    if (status >= 500) return 'AIサーバーが一時的に応答できません。';
-    if (status) return `AI通信でエラーが発生しました（コード: ${status}）。`;
-    return '通信に失敗しました。ネットワーク接続を確認してください。';
+  async function readApiErrorMeta(res) {
+    let reason = '';
+    let apiStatus = '';
+    try {
+      const body = await res.json();
+      apiStatus = body?.error?.status || body?.error?.type || '';
+      const details = Array.isArray(body?.error?.details) ? body.error.details : [];
+      const info = details.find((d) => d && d.reason);
+      reason = info?.reason || body?.error?.code || '';
+    } catch { /* ignore */ }
+    return { httpStatus: res.status, reason: String(reason), apiStatus: String(apiStatus) };
   }
 
-  // ===== 穏やかな通知音 (Web Audio API: 外部ファイル不要) =====
+  function formatSafeApiError(err) {
+    const status = err?.httpStatus;
+    const reason = err?.reason || '';
+    const apiStatus = err?.apiStatus || '';
+    const model = getActiveModelName();
+
+    if (reason === 'API_KEY_INVALID') {
+      return 'APIキーが無効です（正しいAPIキーを設定画面に入力してください）。';
+    }
+    if (reason === 'API_KEY_SERVICE_BLOCKED') {
+      return 'このAPIキーでは Gemini API が許可されていません（AI Studio でキーを再作成してください）。';
+    }
+    if (reason === 'API_KEY_HTTP_REFERRER_BLOCKED') {
+      return 'APIキーのURL制限でブロックされています（許可URLをご確認ください）。';
+    }
+    if (status === 400) {
+      const tag = reason || apiStatus || 'BAD_REQUEST';
+      return `リクエストエラー（コード: 400 / 種別: ${tag} / モデル: ${model}）。APIキーやモデル名を確認してください。`;
+    }
+    if (status === 401 || status === 403) return `APIキーが無効またはアクセス権限がありません（コード: ${status}）。`;
+    if (status === 404) return `モデルが見つかりません（コード: 404 / モデル: ${model}）。モデル名を確認してください。`;
+    if (status === 429) return 'APIの利用上限または残高不足です（コード: 429）。少し時間をおいてお試しください。';
+    if (status >= 500) return `AIサーバーが一時的に応答できません（コード: ${status}）。`;
+    if (status) return `AI通信エラーが発生しました（コード: ${status}）。`;
+    if (err?.code === 'EMPTY_REPLY') return 'AIからの応答が空でした。もう一度お話しください。';
+    return 'ネットワーク接続エラー（オフライン・電波状況・またはブロック設定を確認してください）。';
+  }
+
+  // ===== 穏やかな通知音 (Web Audio API) =====
   function unlockAudio() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -785,7 +910,7 @@
         audioCtx.resume().catch(() => {});
       }
       const now = audioCtx.currentTime;
-      const notes = [523.25, 659.25]; // C5 -> E5 の穏やかな2音
+      const notes = [523.25, 659.25];
       notes.forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -834,7 +959,7 @@
       cfg.detectEnabled = false;
       $('cfg-detect-enabled').checked = false;
       saveCfg();
-      setUiState('ERROR', 'カメラAPIを利用できません（HTTPSまたはlocalhostで開いてください）。');
+      setUiState('ERROR', 'カメラAPIを利用できません（HTTPSまたはlocalhostで開いてください）。', null, 'device');
       return;
     }
 
@@ -875,7 +1000,7 @@
       cfg.detectEnabled = false;
       $('cfg-detect-enabled').checked = false;
       saveCfg();
-      setUiState('ERROR', 'カメラ権限を取得できませんでした。ブラウザの設定を確認してください。');
+      setUiState('ERROR', 'カメラ権限を取得できませんでした。ブラウザの設定を確認してください。', null, 'device');
     }
   }
 
@@ -901,7 +1026,6 @@
     ctx.drawImage(video, 0, 0, w, h);
     const data = ctx.getImageData(0, 0, w, h).data;
 
-    // 4ピクセル間引き（低スペック機負荷対策・比較後フレーム即破棄）
     const step = 4;
     const sampleCount = Math.floor((w * h) / step);
     const gray = new Uint8Array(sampleCount);
@@ -930,7 +1054,6 @@
         onProximityDetected(false);
       }
     } else if (flowState === 'COOLDOWN') {
-      // 仕様3.2: 動きがある間はフレームアウト起点をリセット、静止が続いたら起点を記録
       if (hasMotion) {
         lastFrameOutTs = 0;
         lastDetectedTs = Date.now();
@@ -954,8 +1077,19 @@
     });
   }
 
-  function createAIProvider(providerName) {
+  function extractGeminiText(data) {
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return '';
+    const answerParts = parts.filter((p) => p && typeof p.text === 'string' && !p.thought);
+    if (answerParts.length) {
+      return answerParts.map((p) => p.text).join('').trim();
+    }
+    return parts.filter((p) => p && typeof p.text === 'string').map((p) => p.text).join('').trim();
+  }
+
+  function createAIProvider(providerName, modelName) {
     if (providerName === 'openai') {
+      const model = modelName || DEFAULT_OPENAI_MODEL;
       return {
         async chat(userText, recent, apiKey, noStore, signal) {
           const messages = [
@@ -974,13 +1108,13 @@
               'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-              model: 'gpt-4o-mini',
+              model,
               messages,
               store: !noStore
             }),
             signal
           });
-          if (!res.ok) throw { httpStatus: res.status };
+          if (!res.ok) throw await readApiErrorMeta(res);
           const data = await res.json();
           return data.choices?.[0]?.message?.content?.trim() || '';
         },
@@ -997,7 +1131,7 @@
             body: form,
             signal
           });
-          if (!trRes.ok) throw { httpStatus: trRes.status };
+          if (!trRes.ok) throw await readApiErrorMeta(trRes);
           const trData = await trRes.json();
           const userText = (trData.text || '').trim();
           if (!userText) return { userText: '', reply: '' };
@@ -1030,7 +1164,10 @@
       };
     }
 
-    // Gemini API アダプタ
+    // Gemini API アダプタ (デフォルト: gemini-helium / 正式camelCaseスキーマ)
+    const model = encodeURIComponent(modelName || DEFAULT_GEMINI_MODEL);
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
     return {
       async chat(userText, recent, apiKey, _noStore, signal) {
         const contents = [
@@ -1041,24 +1178,21 @@
           { role: 'user', parts: [{ text: userText }] }
         ];
 
-        const res = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents
-            }),
-            signal
-          }
-        );
-        if (!res.ok) throw { httpStatus: res.status };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents
+          }),
+          signal
+        });
+        if (!res.ok) throw await readApiErrorMeta(res);
         const data = await res.json();
-        return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        return extractGeminiText(data);
       },
 
       async transcribeAndChat(audioBlob, recent, apiKey, _noStore, signal) {
@@ -1077,30 +1211,27 @@
                   '添付の音声を聞き取り、JSON形式で {"transcript":"聞き取った発話","reply":"優しい短い返答"} のみを返してください。' +
                   '無音や聞き取れない場合は transcript を空文字にしてください。'
               },
-              { inline_data: { mime_type: mimeType, data: b64 } }
+              { inlineData: { mimeType, data: b64 } }
             ]
           }
         ];
 
-        const res = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              generationConfig: { responseMimeType: 'application/json' },
-              contents
-            }),
-            signal
-          }
-        );
-        if (!res.ok) throw { httpStatus: res.status };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            generationConfig: { responseMimeType: 'application/json' },
+            contents
+          }),
+          signal
+        });
+        if (!res.ok) throw await readApiErrorMeta(res);
         const data = await res.json();
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        const rawText = extractGeminiText(data);
         try {
           const parsed = JSON.parse(rawText);
           const userText = String(parsed.transcript || '').trim();
@@ -1112,7 +1243,7 @@
       },
 
       async synthesizeSpeech() {
-        return null; // 内蔵TTSへフォールバック
+        return null;
       }
     };
   }
@@ -1131,7 +1262,7 @@
     clearAlert(false);
     lastDetectedTs = Date.now();
     flowState = 'TRIGGERED';
-    pauseDetectLoop(); // 仕様3.1: 会話開始時は検知ループ一時停止
+    pauseDetectLoop();
 
     logs.push({
       ts: new Date().toISOString(),
@@ -1165,10 +1296,8 @@
   function handleTalkButtonClick() {
     unlockAudio();
 
-    // 傾聴中・録音中に押した場合は「止める」として動作
     if (uiState === 'LISTENING') {
       if (mediaRecorder && mediaRecorder.state === 'recording') {
-        // 録音APIモードなら録音を終了してそのまま送信へ進む
         mediaRecorder.stop();
         return;
       }
@@ -1176,7 +1305,6 @@
       return;
     }
 
-    // 発話中の割り込み：即座にキャンセルして傾聴開始（仕様5.3）
     const wasConversing = (flowState === 'CONVERSING' || flowState === 'TRIGGERED');
     stopAll(false);
     clearAlert(false);
@@ -1203,7 +1331,6 @@
     flowState = 'CONVERSING';
     pauseDetectLoop();
 
-    // API録音モード（WebM/Opus）指定、またはSpeechRecognition非対応時
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (cfg.sttMode === 'api' || !SpeechRec) {
       if (cfg.apiKey.trim()) {
@@ -1211,7 +1338,7 @@
         return;
       }
       if (!SpeechRec) {
-        setUiState('ERROR', 'このブラウザは音声認識非対応です。APIキーを設定し「マイク録音→API送信」をお試しください。');
+        setUiState('ERROR', 'このブラウザは音声認識非対応です。APIキーを設定し「マイク録音→API送信」をお試しください。', null, 'device');
         enterCooldown(10);
         return;
       }
@@ -1260,11 +1387,15 @@
         if (myTalk !== talkSessionId || handled) return;
         handled = true;
         cleanupAudioInputs();
-        if (event.error === 'no-speech' || event.error === 'aborted') {
+        const code = event?.error || 'unknown';
+        if (code === 'no-speech' || code === 'aborted') {
           setUiState('IDLE', 'お声が聞こえませんでした。待機に戻ります。');
           enterCooldown();
+        } else if (code === 'network') {
+          setUiState('ERROR', 'ブラウザ音声認識の通信エラーです。設定で「マイク録音→API送信」へ切替もお試しください。', null, 'net');
+          enterCooldown(10);
         } else {
-          setUiState('ERROR', 'マイク権限または音声認識エラーが発生しました。設定を確認してください。');
+          setUiState('ERROR', `音声認識エラー（種別: ${code}）。マイク権限を確認してください。`, null, 'device');
           enterCooldown(10);
         }
       };
@@ -1285,16 +1416,15 @@
 
       rec.start();
     } catch {
-      setUiState('ERROR', '音声認識を開始できませんでした。');
+      setUiState('ERROR', '音声認識を開始できませんでした。', null, 'device');
       enterCooldown(10);
     }
   }
 
-  // 仕様3.1 / 5.1 / 6: WebM/Opus 録音→API送信→送信後に参照を即時破棄
   async function startApiAudioRecording(myTalk) {
     cleanupAudioInputs();
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder === 'undefined') {
-      setUiState('ERROR', 'マイク録音機能を利用できません（HTTPSまたは対応ブラウザが必要です）。');
+      setUiState('ERROR', 'マイク録音機能を利用できません（HTTPSまたは対応ブラウザが必要です）。', null, 'device');
       enterCooldown(10);
       return;
     }
@@ -1323,7 +1453,6 @@
         clearTimeout(recordLimitTimer);
         recordLimitTimer = null;
 
-        // マイクとチャンク参照を速やかに解放（仕様3.1・6）
         const blob = new Blob(recordedChunks, { type: mime || 'audio/webm' });
         recordedChunks = [];
         releaseMicStream();
@@ -1347,7 +1476,7 @@
       }, MAX_RECORD_MS);
     } catch {
       releaseMicStream();
-      setUiState('ERROR', 'マイク権限を取得できませんでした。');
+      setUiState('ERROR', 'マイク権限を取得できませんでした。', null, 'device');
       enterCooldown(10);
     }
   }
@@ -1412,13 +1541,12 @@
       if (myTalk !== talkSessionId) return;
       await speakText(reply, myTalk);
 
-      // 仕様3.3: 自然な会話継続（無言15秒または終了キーワードまで）
       if (myTalk !== talkSessionId) return;
       startListening(myTalk);
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       if (myTalk !== talkSessionId) return;
-      setUiState('ERROR', formatSafeApiError(e?.httpStatus));
+      setUiState('ERROR', formatSafeApiError(e), null, 'net');
       enterCooldown(15);
     }
   }
@@ -1434,7 +1562,7 @@
     activeAbort = controller;
 
     try {
-      const provider = createAIProvider(cfg.provider);
+      const provider = createAIProvider(cfg.provider, getActiveModelName());
       const limit = Math.floor(clampNum(cfg.historyLimit, 1, 15, 6));
       const recent = history.slice(-(limit * 2));
       const result = await provider.transcribeAndChat(
@@ -1469,7 +1597,7 @@
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       if (myTalk !== talkSessionId) return;
-      setUiState('ERROR', formatSafeApiError(e?.httpStatus));
+      setUiState('ERROR', formatSafeApiError(e), null, 'net');
       enterCooldown(15);
     } finally {
       if (activeAbort === controller) activeAbort = null;
@@ -1482,11 +1610,11 @@
     activeAbort = controller;
 
     try {
-      const provider = createAIProvider(cfg.provider);
+      const provider = createAIProvider(cfg.provider, getActiveModelName());
       const limit = Math.floor(clampNum(cfg.historyLimit, 1, 15, 6));
       const recent = history.slice(-(limit * 2));
       const reply = await provider.chat(userText, recent, cfg.apiKey.trim(), Boolean(cfg.noStore), controller.signal);
-      if (!reply) throw new Error('empty');
+      if (!reply) throw { code: 'EMPTY_REPLY' };
 
       if (saveToHistory && myTalk === talkSessionId) {
         history.push({ role: 'user', text: userText });
@@ -1499,6 +1627,47 @@
     }
   }
 
+  // 設定モーダル用 API接続テスト
+  async function runApiConnectionTest() {
+    const statusEl = $('api-test-status');
+    const apiKey = $('cfg-apikey').value.trim();
+    cfg.apiKey = apiKey;
+    saveCfg();
+
+    if (!apiKey) {
+      statusEl.style.color = 'var(--warn)';
+      statusEl.textContent = '先にAPIキーを入力してください。';
+      return;
+    }
+
+    const model = getActiveModelName();
+    statusEl.style.color = 'var(--accent)';
+    statusEl.textContent = `接続テスト中... (${cfg.provider} / ${model})`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const provider = createAIProvider(cfg.provider, model);
+      const reply = await provider.chat('「テスト成功」と短く返答してください。', [], apiKey, true, controller.signal);
+      clearTimeout(timer);
+      if (reply) {
+        statusEl.style.color = 'var(--ok)';
+        statusEl.textContent = `接続成功！ (${cfg.provider} / ${model})`;
+      } else {
+        statusEl.style.color = 'var(--warn)';
+        statusEl.textContent = '応答が空でした。モデル名をご確認ください。';
+      }
+    } catch (e) {
+      clearTimeout(timer);
+      statusEl.style.color = 'var(--err)';
+      if (e && e.name === 'AbortError') {
+        statusEl.textContent = 'タイムアウトしました（15秒）。通信環境を確認してください。';
+      } else {
+        statusEl.textContent = formatSafeApiError(e);
+      }
+    }
+  }
+
   function markCurrentLogTalked() {
     if (currentLogIndex >= 0 && logs[currentLogIndex]) {
       logs[currentLogIndex].talked = true;
@@ -1506,7 +1675,7 @@
     }
   }
 
-  // ===== 音声読み上げ (内蔵TTS / 外部音声 + 即座のメモリ解放) =====
+  // ===== 音声読み上げ (内蔵TTS / 外部音声) =====
   function stopPlayback() {
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -1531,12 +1700,11 @@
     stopPlayback();
     setUiState('SPEAKING', text);
 
-    // 外部音声モード（OpenAI選択時かつAPIキーあり）
     if (cfg.ttsMode === 'external' && cfg.apiKey.trim()) {
       const controller = new AbortController();
       activeAbort = controller;
       try {
-        const provider = createAIProvider(cfg.provider);
+        const provider = createAIProvider(cfg.provider, getActiveModelName());
         const audioBlob = await provider.synthesizeSpeech(text, cfg.apiKey.trim(), controller.signal);
         if (activeAbort === controller) activeAbort = null;
         if (myTalk !== talkSessionId) return;
@@ -1548,7 +1716,6 @@
       } catch (e) {
         if (activeAbort === controller) activeAbort = null;
         if (e && e.name === 'AbortError') return;
-        // 失敗時は端末内蔵TTSへフォールバック
       }
     }
 
@@ -1568,7 +1735,7 @@
       currentAudio = audio;
 
       const finish = () => {
-        stopPlayback(); // 再生後に即破棄（仕様6）
+        stopPlayback();
         resolve();
       };
       audio.onended = finish;
@@ -1615,7 +1782,7 @@
     const sec = customSec !== null ? customSec : clampNum(cfg.cooldownSec, 10, 1800, 180);
     flowState = 'COOLDOWN';
     cooldownUntilTs = Date.now() + sec * 1000;
-    lastFrameOutTs = 0; // クールダウン開始後にフレームアウトを計測開始
+    lastFrameOutTs = 0;
     resumeDetectLoop();
     updateBadges();
   }
@@ -1642,7 +1809,7 @@
     }
   }
 
-  // ===== 無反応アラート（画面表示 + 穏やかな通知音） =====
+  // ===== 無反応アラート =====
   function triggerAlert() {
     if (alertActive) return;
     alertActive = true;
@@ -1668,13 +1835,12 @@
     }
   }
 
-  // ===== 1秒周期監視（時計 / クールダウン＋フレームアウト / 夜間 / 無反応アラート） =====
+  // ===== 1秒周期監視 =====
   function tick() {
     const now = new Date();
     const nowTs = now.getTime();
     $('clock').textContent = formatTimeHHMM(now);
 
-    // 仕様3.2: クールダウン満了 かつ フレームアウト継続時間満了の両方でIDLE復帰
     if (flowState === 'COOLDOWN' && nowTs >= cooldownUntilTs) {
       const frameOutMs = clampNum(cfg.frameOutSec, 3, 120, 10) * 1000;
       const camInactive = !cfg.detectEnabled || !mediaStream;
@@ -1744,8 +1910,20 @@
   }
 
   // ===== 設定UI同期・イベント登録 =====
+  function syncModelInput() {
+    const input = $('cfg-model');
+    if (cfg.provider === 'openai') {
+      input.placeholder = DEFAULT_OPENAI_MODEL;
+      input.value = cfg.openaiModel || DEFAULT_OPENAI_MODEL;
+    } else {
+      input.placeholder = DEFAULT_GEMINI_MODEL;
+      input.value = cfg.geminiModel || DEFAULT_GEMINI_MODEL;
+    }
+  }
+
   function syncFormFromCfg() {
     $('cfg-provider').value = cfg.provider;
+    syncModelInput();
     $('cfg-apikey').value = cfg.apiKey;
     $('cfg-no-store').checked = Boolean(cfg.noStore);
     $('cfg-history-limit').value = cfg.historyLimit;
@@ -1775,6 +1953,7 @@
       unlockAudio();
       syncFormFromCfg();
       renderLogs();
+      $('api-test-status').textContent = '';
       modal.classList.add('open');
     });
     $('btn-close-settings').addEventListener('click', () => modal.classList.remove('open'));
@@ -1792,8 +1971,24 @@
     });
 
     // AI・音声設定
-    $('cfg-provider').addEventListener('change', (e) => { cfg.provider = e.target.value; saveCfg(); });
+    $('cfg-provider').addEventListener('change', (e) => {
+      cfg.provider = e.target.value;
+      syncModelInput();
+      saveCfg();
+      $('api-test-status').textContent = '';
+    });
+    $('cfg-model').addEventListener('change', (e) => {
+      const val = e.target.value.trim();
+      if (cfg.provider === 'openai') {
+        cfg.openaiModel = val || DEFAULT_OPENAI_MODEL;
+      } else {
+        cfg.geminiModel = val || DEFAULT_GEMINI_MODEL;
+      }
+      syncModelInput();
+      saveCfg();
+    });
     $('cfg-apikey').addEventListener('change', (e) => { cfg.apiKey = e.target.value.trim(); saveCfg(); });
+    $('btn-test-api').addEventListener('click', runApiConnectionTest);
     $('cfg-no-store').addEventListener('change', (e) => { cfg.noStore = e.target.checked; saveCfg(); });
     $('cfg-history-limit').addEventListener('change', (e) => {
       cfg.historyLimit = Math.floor(clampNum(e.target.value, 1, 15, 6));
@@ -1809,6 +2004,7 @@
     $('btn-clear-key').addEventListener('click', () => {
       cfg.apiKey = '';
       $('cfg-apikey').value = '';
+      $('api-test-status').textContent = 'APIキーを消去しました。';
       saveCfg();
     });
     $('btn-clear-history').addEventListener('click', () => {
