@@ -478,8 +478,9 @@
             </select>
           </label>
           <label>使用モデル名
-            <input type="text" id="cfg-model" autocomplete="off" placeholder="gemini-helium">
+            <input type="text" id="cfg-model" list="model-suggestions" autocomplete="off" placeholder="gpt-6-luna">
           </label>
+          <datalist id="model-suggestions"></datalist>
           <label>APIキー (端末内保存)
             <input type="password" id="cfg-apikey" autocomplete="off" placeholder="キーを入力">
           </label>
@@ -519,7 +520,7 @@
             <button type="button" id="btn-clear-history" class="small">会話履歴を削除</button>
             <button type="button" id="btn-reset-cfg" class="small">設定のみ初期化</button>
           </div>
-          <div class="hint">※ APIキーはlocalStorageにのみ保存され、録音データは送信後に即時破棄されます。</div>
+          <div class="hint">※ OpenAI標準は <code>gpt-6-luna</code>、Gemini標準は <code>gemini-helium</code> です。APIキーはlocalStorageにのみ保存されます。</div>
         </fieldset>
 
         <fieldset>
@@ -596,7 +597,12 @@
   const STORAGE_KEY_HIST = 'mimamori_hist_v1';
 
   const DEFAULT_GEMINI_MODEL = 'gemini-helium';
-  const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+  const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+
+  const MODEL_SUGGESTIONS = {
+    openai: ['gpt-6-luna', 'gpt-6-sol', 'gpt-6-astra', 'gpt-4o-mini'],
+    gemini: ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
+  };
 
   const SILENCE_TIMEOUT_MS = 15000;
   const MAX_RECORD_MS = 12000;
@@ -609,6 +615,7 @@
     provider: 'gemini',
     geminiModel: DEFAULT_GEMINI_MODEL,
     openaiModel: DEFAULT_OPENAI_MODEL,
+    migratedToGpt6Luna: true,
     apiKey: '',
     noStore: true,
     historyLimit: 6,
@@ -661,12 +668,18 @@
   }
 
   const loadedCfg = loadJSON(STORAGE_KEY_CFG, {});
+  const isStoredObj = loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg);
   let cfg = {
     ...DEFAULT_CFG,
-    ...(loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg) ? loadedCfg : {})
+    ...(isStoredObj ? loadedCfg : {})
   };
   if (!cfg.geminiModel) cfg.geminiModel = DEFAULT_GEMINI_MODEL;
-  if (!cfg.openaiModel) cfg.openaiModel = DEFAULT_OPENAI_MODEL;
+  // 旧デフォルト (gpt-4o-mini) で保存されていた場合は1回だけ gpt-6-luna へ自動移行
+  if (!cfg.openaiModel || (!isStoredObj || (!loadedCfg.migratedToGpt6Luna && cfg.openaiModel === 'gpt-4o-mini'))) {
+    cfg.openaiModel = DEFAULT_OPENAI_MODEL;
+    cfg.migratedToGpt6Luna = true;
+    saveJSON(STORAGE_KEY_CFG, cfg);
+  }
 
   const loadedLogs = loadJSON(STORAGE_KEY_LOGS, []);
   let logs = Array.isArray(loadedLogs) ? loadedLogs : [];
@@ -1101,17 +1114,23 @@
             { role: 'user', content: userText }
           ];
 
+          const payload = {
+            model,
+            messages,
+            store: !noStore
+          };
+          // GPT-6系（gpt-6-luna等）は推論負荷をnoneにして音声会話の応答速度・コストを最適化
+          if (/^gpt-6/i.test(model)) {
+            payload.reasoning_effort = 'none';
+          }
+
           const res = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify({
-              model,
-              messages,
-              store: !noStore
-            }),
+            body: JSON.stringify(payload),
             signal
           });
           if (!res.ok) throw await readApiErrorMeta(res);
@@ -1164,7 +1183,7 @@
       };
     }
 
-    // Gemini API アダプタ (デフォルト: gemini-helium / 正式camelCaseスキーマ)
+    // Gemini API アダプタ (デフォルト: gemini-helium)
     const model = encodeURIComponent(modelName || DEFAULT_GEMINI_MODEL);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -1912,6 +1931,16 @@
   // ===== 設定UI同期・イベント登録 =====
   function syncModelInput() {
     const input = $('cfg-model');
+    const list = $('model-suggestions');
+    const suggestions = MODEL_SUGGESTIONS[cfg.provider] || MODEL_SUGGESTIONS.gemini;
+
+    list.textContent = '';
+    for (const m of suggestions) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      list.appendChild(opt);
+    }
+
     if (cfg.provider === 'openai') {
       input.placeholder = DEFAULT_OPENAI_MODEL;
       input.value = cfg.openaiModel || DEFAULT_OPENAI_MODEL;
