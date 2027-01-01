@@ -57,7 +57,6 @@
       gap: 8px;
       flex-wrap: wrap;
       z-index: 10;
-      flex-shrink: 0;
     }
     .badges {
       display: flex;
@@ -84,26 +83,23 @@
     .dot.err { background: var(--err); }
     .dot.active { background: var(--accent); }
 
-    /* メイン領域（上寄せ配置） */
+    /* メイン表情キャンバス */
     main {
       flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding: 10px 14px 12px;
+      justify-content: center;
+      padding: 12px;
       position: relative;
-      overflow-y: auto;
     }
 
-    /* 顔サイズを小さくして上寄せ */
     #face-wrap {
-      width: min(48vw, 200px);
-      height: min(48vw, 200px);
+      width: min(72vw, 320px);
+      height: min(72vw, 320px);
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-shrink: 0;
     }
 
     #face-svg {
@@ -187,18 +183,18 @@
     body[data-state="ERROR"] .ring { stroke: var(--err); opacity: 1; }
 
     #state-label {
-      margin-top: 2px;
-      font-size: 13px;
+      margin-top: 4px;
+      font-size: 14px;
       color: var(--text-muted);
       letter-spacing: 0.04em;
     }
 
     /* 字幕エリア */
     #subtitle-box {
-      width: min(92vw, 520px);
-      min-height: 52px;
-      margin-top: 8px;
-      padding: 9px 14px;
+      width: min(92vw, 560px);
+      min-height: 54px;
+      margin-top: 12px;
+      padding: 10px 14px;
       background: rgba(30, 41, 59, 0.85);
       border-radius: 12px;
       border: 1px solid var(--surface-2);
@@ -218,99 +214,45 @@
     /* 無反応アラートバナー */
     #alert-banner {
       display: none;
-      width: min(92vw, 520px);
-      margin-top: 8px;
-      padding: 9px 14px;
+      width: min(92vw, 560px);
+      margin-top: 10px;
+      padding: 10px 14px;
       background: rgba(245, 158, 11, 0.2);
       border: 1px solid var(--warn);
       border-radius: 12px;
       color: #fde68a;
-      font-size: 13px;
+      font-size: 14px;
       text-align: center;
     }
     #alert-banner.show { display: block; }
 
-    /* メイン丸ボタン（話す・停止/消音の2つを横並び・やや上寄りに配置） */
-    .main-actions {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 28px;
-      margin-top: 22px;
-      margin-bottom: 8px;
-      width: 100%;
-      flex-shrink: 0;
+    /* 下部大きな操作ボタン（スマホ下部バー・プレビューバッジ回避余白つき） */
+    footer {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 0.8fr;
+      gap: 10px;
+      padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid var(--surface);
+      z-index: 10;
     }
-
     button {
       font: inherit;
       color: var(--text);
       background: var(--surface);
       border: 1px solid var(--surface-2);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 14px 10px;
       font-size: 16px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.08s ease, background 0.15s ease;
     }
-    button:active { transform: scale(0.95); }
+    button:active { transform: scale(0.97); }
     button.primary { background: #0284c7; border-color: #38bdf8; }
     button.listening { background: #0f766e; border-color: #2dd4bf; }
     button.danger { background: #991b1b; border-color: #ef4444; }
     button.small { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
-
-    button.circle-btn {
-      width: clamp(108px, 34vw, 136px);
-      height: clamp(108px, 34vw, 136px);
-      border-radius: 50%;
-      border-width: 2px;
-      padding: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.25;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
-    }
-
-    /* 一番下の真ん中に「設定」ボタン */
-    footer {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
-      background: rgba(15, 23, 42, 0.95);
-      border-top: 1px solid var(--surface);
-      z-index: 10;
-      flex-shrink: 0;
-    }
-    #btn-settings {
-      min-width: 148px;
-      padding: 10px 26px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    /* 画面高さが小さい端末・横向き時の自動調整 */
-    @media (max-height: 620px) {
-      #face-wrap {
-        width: min(36vw, 150px);
-        height: min(36vw, 150px);
-      }
-      .main-actions {
-        margin-top: 12px;
-        gap: 20px;
-      }
-      button.circle-btn {
-        width: 96px;
-        height: 96px;
-        font-size: 15px;
-      }
-    }
 
     /* 隠しビデオ・キャンバス (QVGA差分検知用) */
     #cam-video, #cam-canvas {
@@ -442,14 +384,11 @@
     <div id="alert-banner">
       設定時間帯に一定時間の未検知が続いています。「停止 / 消音」または「話す」で解除できます。
     </div>
-
-    <div class="main-actions">
-      <button type="button" id="btn-talk" class="circle-btn primary">話す</button>
-      <button type="button" id="btn-stop" class="circle-btn danger">停止 / 消音</button>
-    </div>
   </main>
 
   <footer>
+    <button type="button" id="btn-talk" class="primary">話す</button>
+    <button type="button" id="btn-stop" class="danger">停止 / 消音</button>
     <button type="button" id="btn-settings">設定</button>
   </footer>
 
@@ -478,9 +417,8 @@
             </select>
           </label>
           <label>使用モデル名
-            <input type="text" id="cfg-model" list="model-suggestions" autocomplete="off" placeholder="gpt-6-luna">
+            <input type="text" id="cfg-model" autocomplete="off" placeholder="gemini-helium">
           </label>
-          <datalist id="model-suggestions"></datalist>
           <label>APIキー (端末内保存)
             <input type="password" id="cfg-apikey" autocomplete="off" placeholder="キーを入力">
           </label>
@@ -520,7 +458,7 @@
             <button type="button" id="btn-clear-history" class="small">会話履歴を削除</button>
             <button type="button" id="btn-reset-cfg" class="small">設定のみ初期化</button>
           </div>
-          <div class="hint">※ OpenAI標準は <code>gpt-6-luna</code>、Gemini標準は <code>gemini-helium</code> です。APIキーはlocalStorageにのみ保存されます。</div>
+          <div class="hint">※ Gemini標準モデルは <code>gemini-helium</code> です。APIキーはlocalStorageにのみ保存され、録音データは送信後に即時破棄されます。</div>
         </fieldset>
 
         <fieldset>
@@ -597,12 +535,7 @@
   const STORAGE_KEY_HIST = 'mimamori_hist_v1';
 
   const DEFAULT_GEMINI_MODEL = 'gemini-helium';
-  const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
-
-  const MODEL_SUGGESTIONS = {
-    openai: ['gpt-6-luna', 'gpt-6-sol', 'gpt-6-astra', 'gpt-4o-mini'],
-    gemini: ['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']
-  };
+  const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
   const SILENCE_TIMEOUT_MS = 15000;
   const MAX_RECORD_MS = 12000;
@@ -615,7 +548,6 @@
     provider: 'gemini',
     geminiModel: DEFAULT_GEMINI_MODEL,
     openaiModel: DEFAULT_OPENAI_MODEL,
-    migratedToGpt6Luna: true,
     apiKey: '',
     noStore: true,
     historyLimit: 6,
@@ -668,18 +600,12 @@
   }
 
   const loadedCfg = loadJSON(STORAGE_KEY_CFG, {});
-  const isStoredObj = loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg);
   let cfg = {
     ...DEFAULT_CFG,
-    ...(isStoredObj ? loadedCfg : {})
+    ...(loadedCfg && typeof loadedCfg === 'object' && !Array.isArray(loadedCfg) ? loadedCfg : {})
   };
   if (!cfg.geminiModel) cfg.geminiModel = DEFAULT_GEMINI_MODEL;
-  // 旧デフォルト (gpt-4o-mini) で保存されていた場合は1回だけ gpt-6-luna へ自動移行
-  if (!cfg.openaiModel || (!isStoredObj || (!loadedCfg.migratedToGpt6Luna && cfg.openaiModel === 'gpt-4o-mini'))) {
-    cfg.openaiModel = DEFAULT_OPENAI_MODEL;
-    cfg.migratedToGpt6Luna = true;
-    saveJSON(STORAGE_KEY_CFG, cfg);
-  }
+  if (!cfg.openaiModel) cfg.openaiModel = DEFAULT_OPENAI_MODEL;
 
   const loadedLogs = loadJSON(STORAGE_KEY_LOGS, []);
   let logs = Array.isArray(loadedLogs) ? loadedLogs : [];
@@ -763,13 +689,13 @@
     const btn = $('btn-talk');
     if (uiState === 'LISTENING') {
       btn.textContent = '止める';
-      btn.className = 'circle-btn listening';
+      btn.className = 'listening';
     } else if (uiState === 'SPEAKING') {
       btn.textContent = '割り込んで話す';
-      btn.className = 'circle-btn primary';
+      btn.className = 'primary';
     } else {
       btn.textContent = '話す';
-      btn.className = 'circle-btn primary';
+      btn.className = 'primary';
     }
   }
 
@@ -861,38 +787,10 @@
   }
 
   // ===== プライバシー配慮エラー変換（APIキー・生レスポンス非露出） =====
-  async function readApiErrorMeta(res) {
-    let reason = '';
-    let apiStatus = '';
-    try {
-      const body = await res.json();
-      apiStatus = body?.error?.status || body?.error?.type || '';
-      const details = Array.isArray(body?.error?.details) ? body.error.details : [];
-      const info = details.find((d) => d && d.reason);
-      reason = info?.reason || body?.error?.code || '';
-    } catch { /* ignore */ }
-    return { httpStatus: res.status, reason: String(reason), apiStatus: String(apiStatus) };
-  }
-
   function formatSafeApiError(err) {
     const status = err?.httpStatus;
-    const reason = err?.reason || '';
-    const apiStatus = err?.apiStatus || '';
     const model = getActiveModelName();
-
-    if (reason === 'API_KEY_INVALID') {
-      return 'APIキーが無効です（正しいAPIキーを設定画面に入力してください）。';
-    }
-    if (reason === 'API_KEY_SERVICE_BLOCKED') {
-      return 'このAPIキーでは Gemini API が許可されていません（AI Studio でキーを再作成してください）。';
-    }
-    if (reason === 'API_KEY_HTTP_REFERRER_BLOCKED') {
-      return 'APIキーのURL制限でブロックされています（許可URLをご確認ください）。';
-    }
-    if (status === 400) {
-      const tag = reason || apiStatus || 'BAD_REQUEST';
-      return `リクエストエラー（コード: 400 / 種別: ${tag} / モデル: ${model}）。APIキーやモデル名を確認してください。`;
-    }
+    if (status === 400) return `リクエスト形式エラー（コード: 400 / モデル: ${model}）。設定を確認してください。`;
     if (status === 401 || status === 403) return `APIキーが無効またはアクセス権限がありません（コード: ${status}）。`;
     if (status === 404) return `モデルが見つかりません（コード: 404 / モデル: ${model}）。モデル名を確認してください。`;
     if (status === 429) return 'APIの利用上限または残高不足です（コード: 429）。少し時間をおいてお試しください。';
@@ -1090,6 +988,7 @@
     });
   }
 
+  // Gemini 応答から思考パート(thought: true)を除いて本文のみ抽出
   function extractGeminiText(data) {
     const parts = data?.candidates?.[0]?.content?.parts;
     if (!Array.isArray(parts)) return '';
@@ -1114,26 +1013,20 @@
             { role: 'user', content: userText }
           ];
 
-          const payload = {
-            model,
-            messages,
-            store: !noStore
-          };
-          // GPT-6系（gpt-6-luna等）は推論負荷をnoneにして音声会話の応答速度・コストを最適化
-          if (/^gpt-6/i.test(model)) {
-            payload.reasoning_effort = 'none';
-          }
-
           const res = await fetch('https://api.openai.com/v1/chat/completions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({
+              model,
+              messages,
+              store: !noStore
+            }),
             signal
           });
-          if (!res.ok) throw await readApiErrorMeta(res);
+          if (!res.ok) throw { httpStatus: res.status };
           const data = await res.json();
           return data.choices?.[0]?.message?.content?.trim() || '';
         },
@@ -1150,7 +1043,7 @@
             body: form,
             signal
           });
-          if (!trRes.ok) throw await readApiErrorMeta(trRes);
+          if (!trRes.ok) throw { httpStatus: trRes.status };
           const trData = await trRes.json();
           const userText = (trData.text || '').trim();
           if (!userText) return { userText: '', reply: '' };
@@ -1204,12 +1097,12 @@
             'x-goog-api-key': apiKey
           },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents
           }),
           signal
         });
-        if (!res.ok) throw await readApiErrorMeta(res);
+        if (!res.ok) throw { httpStatus: res.status };
         const data = await res.json();
         return extractGeminiText(data);
       },
@@ -1230,7 +1123,7 @@
                   '添付の音声を聞き取り、JSON形式で {"transcript":"聞き取った発話","reply":"優しい短い返答"} のみを返してください。' +
                   '無音や聞き取れない場合は transcript を空文字にしてください。'
               },
-              { inlineData: { mimeType, data: b64 } }
+              { inline_data: { mime_type: mimeType, data: b64 } }
             ]
           }
         ];
@@ -1242,13 +1135,13 @@
             'x-goog-api-key': apiKey
           },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
             generationConfig: { responseMimeType: 'application/json' },
             contents
           }),
           signal
         });
-        if (!res.ok) throw await readApiErrorMeta(res);
+        if (!res.ok) throw { httpStatus: res.status };
         const data = await res.json();
         const rawText = extractGeminiText(data);
         try {
@@ -1646,7 +1539,7 @@
     }
   }
 
-  // 設定モーダル用 API接続テスト
+  // 設定モーダル用 API接続テスト（キー・生レスポンスは画面に出さない）
   async function runApiConnectionTest() {
     const statusEl = $('api-test-status');
     const apiKey = $('cfg-apikey').value.trim();
@@ -1931,16 +1824,6 @@
   // ===== 設定UI同期・イベント登録 =====
   function syncModelInput() {
     const input = $('cfg-model');
-    const list = $('model-suggestions');
-    const suggestions = MODEL_SUGGESTIONS[cfg.provider] || MODEL_SUGGESTIONS.gemini;
-
-    list.textContent = '';
-    for (const m of suggestions) {
-      const opt = document.createElement('option');
-      opt.value = m;
-      list.appendChild(opt);
-    }
-
     if (cfg.provider === 'openai') {
       input.placeholder = DEFAULT_OPENAI_MODEL;
       input.value = cfg.openaiModel || DEFAULT_OPENAI_MODEL;
